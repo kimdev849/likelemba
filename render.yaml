@@ -1,5 +1,5 @@
-# Render blueprint for LIKELEMBA+ backend (Express + PostgreSQL via Supabase).
-# Deploy: connect this repo in Render, then set the secret env vars listed below.
+# Render blueprint for LIKELEMBA+ (backend API + admin web app).
+# Deploy: connect this repo in Render, then set the secret env vars marked sync:false.
 services:
   - type: web
     name: likelemba-backend
@@ -53,3 +53,17 @@ services:
         value: https://likelemba-backend.onrender.com
       - key: CORS_ORIGINS
         value: "*"
+
+  - type: web
+    name: likelemba-admin
+    runtime: static
+    rootDir: admin
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        value: https://likelemba-backend.onrender.com/api/v1
