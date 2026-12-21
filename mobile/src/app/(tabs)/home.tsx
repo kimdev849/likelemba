@@ -37,7 +37,7 @@ export default function HomeScreen() {
     <Screen refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={() => { void home.refetch(); }} />}>
       <View style={styles.topRow}>
         <View style={{ flex: 1 }}>
-          <Text style={styles.hello}>Bonjour{user?.firstName ? `, ${user.firstName}` : ''} 👋</Text>
+          <Text style={styles.hello}>Bonjour{user?.firstName ? `, ${user.firstName}` : ''}</Text>
           <Text style={styles.sub}>Voici ta situation du moment.</Text>
         </View>
         <Pressable style={styles.bell} onPress={() => router.push('/notifications')}>
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   bellDot: { position: 'absolute', top: -3, right: -3, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.danger, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   bellDotText: { color: colors.white, fontSize: 10, fontWeight: '700' },
   summaryRow: { flexDirection: 'row', gap: spacing.md },
-  summaryCard: { flex: 1, padding: spacing.md },
+  summaryCard: { flex: 1, padding: spacing.md, borderRadius: radius.lg },
   summaryLabel: { ...typography.small, color: colors.textSecondary, fontWeight: '600' },
   summaryValue: { ...typography.amount, color: colors.text, marginTop: 4 },
   summaryHint: { ...typography.small, color: colors.textMuted },

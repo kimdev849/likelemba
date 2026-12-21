@@ -218,7 +218,7 @@ export const styles = StyleSheet.create({
   },
   sectionTitle: { ...typography.subheading, color: colors.text },
   button: {
-    minHeight: 46,
+    minHeight: 52,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -226,7 +226,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonSm: { minHeight: 36, paddingHorizontal: spacing.md, borderRadius: radius.sm },
+  buttonSm: { minHeight: 40, paddingHorizontal: spacing.md, borderRadius: radius.sm },
   buttonText: { ...typography.bodyStrong, textAlign: 'center' },
   fieldLabel: { ...typography.label, color: colors.text, marginBottom: 6 },
   inputWrap: {
@@ -239,7 +239,7 @@ export const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   inputWrapMultiline: { alignItems: 'flex-start', paddingVertical: spacing.sm },
-  input: { flex: 1, minHeight: 46, fontSize: 15, color: colors.text },
+  input: { flex: 1, minHeight: 48, fontSize: 15, color: colors.text },
   fieldError: { ...typography.small, color: colors.danger, marginTop: 4 },
   fieldHint: { ...typography.small, color: colors.textMuted, marginTop: 4 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill },
