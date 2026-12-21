@@ -42,6 +42,14 @@ async function main() {
 }
 
 main().catch((error) => {
-  logger.error('server_start_failed', { error: error instanceof Error ? error.message : String(error) });
+  const message = error instanceof Error ? error.message : String(error);
+  logger.error('server_start_failed', { error: message });
+  if (/supabase\.co|pooler\.supabase\.com/i.test(process.env.DATABASE_URL ?? '')) {
+    console.error('\n[LIKELEMBA+] Connexion Supabase échouée.');
+    console.error('  - Vérifiez DATABASE_URL (pooler Supavisor, port 5432 session ou 6543 transaction, utilisateur postgres.<ref>).');
+    console.error('  - Render n\'a pas d\'IPv6 sortant : la connexion directe (db.<ref>.supabase.co) échoue. Utilisez le pooler.');
+    console.error('  - Activez le pooler : tableau de bord Supabase → bouton "Connect" (en haut) → "Session pooler" / "Transaction pooler" → copier la chaîne.');
+    console.error('  - URL directe : https://supabase.com/dashboard/project/kpgvqfparmfdeewbdyai\n');
+  }
   process.exit(1);
 });

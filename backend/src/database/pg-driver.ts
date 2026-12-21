@@ -32,8 +32,11 @@ export async function createPgDb(connectionString: string): Promise<Db> {
 
   const wrap = (client: pg.Pool | pg.PoolClient): Queryable => ({
     async query<T>(text: string, params?: unknown[]): Promise<QueryResult<T>> {
+      // pg returns only the result of the last statement for multi-statement
+      // SQL, and `rows` may be undefined for DDL statements (CREATE TABLE,
+      // CREATE INDEX, ...). Guard against that so callers never crash.
       const res = await client.query(text, params as unknown[] | undefined);
-      return { rows: normalizeRows<T>(res.rows as Record<string, unknown>[]), rowCount: res.rowCount ?? 0 };
+      return { rows: normalizeRows<T>(res?.rows as Record<string, unknown>[]), rowCount: res?.rowCount ?? 0 };
     },
   });
 

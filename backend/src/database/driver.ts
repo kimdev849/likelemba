@@ -25,6 +25,7 @@ export function normalizeRow<T = Record<string, unknown>>(row: Record<string, un
   return out as T;
 }
 
-export function normalizeRows<T = Record<string, unknown>>(rows: Record<string, unknown>[]): T[] {
+export function normalizeRows<T = Record<string, unknown>>(rows?: Record<string, unknown>[] | null): T[] {
+  if (!rows) return [];
   return rows.map((row) => normalizeRow<T>(row));
 }
