@@ -34,6 +34,11 @@ const rawEnvSchema = z.object({
 
   PAYMENT_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
   PAYMENT_PROVIDER: z.string().default('sandbox'),
+
+  SUPABASE_URL: z.string().optional(),
+  SUPABASE_PUBLISHABLE_KEY: z.string().optional(),
+  SUPABASE_SECRET_KEY: z.string().optional(),
+  SUPABASE_JWKS_URL: z.string().optional(),
   PAYMENT_SANDBOX_WEBHOOK_SECRET: z.string().default('sandbox-webhook-secret-dev'),
   PROVIDER_FEE_FLAT: intFromString(0),
   PROVIDER_FEE_BPS: intFromString(0),
@@ -65,6 +70,10 @@ export type Env = {
   smsProvider: string;
   paymentMode: 'sandbox' | 'live';
   paymentProvider: string;
+  supabaseUrl: string | undefined;
+  supabasePublishableKey: string | undefined;
+  supabaseSecretKey: string | undefined;
+  supabaseJwksUrl: string | undefined;
   sandboxWebhookSecret: string;
   providerFeeFlat: number;
   providerFeeBps: number;
@@ -115,6 +124,10 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     smsProvider: raw.SMS_PROVIDER,
     paymentMode: raw.PAYMENT_MODE,
     paymentProvider: raw.PAYMENT_PROVIDER,
+    supabaseUrl: raw.SUPABASE_URL?.trim() || undefined,
+    supabasePublishableKey: raw.SUPABASE_PUBLISHABLE_KEY?.trim() || undefined,
+    supabaseSecretKey: raw.SUPABASE_SECRET_KEY?.trim() || undefined,
+    supabaseJwksUrl: raw.SUPABASE_JWKS_URL?.trim() || undefined,
     sandboxWebhookSecret: raw.PAYMENT_SANDBOX_WEBHOOK_SECRET,
     providerFeeFlat: raw.PROVIDER_FEE_FLAT,
     providerFeeBps: raw.PROVIDER_FEE_BPS,
