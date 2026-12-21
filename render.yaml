@@ -1,0 +1,55 @@
+# Render blueprint for LIKELEMBA+ backend (Express + PostgreSQL via Supabase).
+# Deploy: connect this repo in Render, then set the secret env vars listed below.
+services:
+  - type: web
+    name: likelemba-backend
+    runtime: node
+    region: frankfurt   # pick the Render region closest to your Supabase project
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # PORT is injected by Render; the app reads it via loadEnv (default 3000).
+      - key: DB_DRIVER
+        value: pg
+      - key: DATABASE_URL
+        sync: false   # set manually: Supabase shared pooler URL (IPv4, port 5432 session or 6543 transaction)
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: OTP_SECRET
+        generateValue: true
+      - key: OTP_DEV_RETURN_CODE
+        value: "false"
+      - key: PAYMENT_MODE
+        value: sandbox
+      - key: PAYMENT_PROVIDER
+        value: sandbox
+      - key: PAYMENT_SANDBOX_WEBHOOK_SECRET
+        generateValue: true
+      - key: PROVIDER_FEE_FLAT
+        value: "0"
+      - key: PROVIDER_FEE_BPS
+        value: "0"
+      - key: COMMISSION_ENABLED
+        value: "false"
+      - key: COMMISSION_RATE_BPS
+        value: "0"
+      - key: PUSH_NOTIFICATION_ENABLED
+        value: "false"
+      - key: SUPABASE_URL
+        value: https://kpgvqfparmfdeewbdyai.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_1s8sLycjG46cDaQv_JKDCQ_h7dKw9xG
+      - key: APP_BASE_URL
+        value: http://localhost:8081
+      - key: API_BASE_URL
+        # Replace with your Render service URL after first deploy, e.g. https://likelemba-backend.onrender.com
+        value: https://likelemba-backend.onrender.com
+      - key: CORS_ORIGINS
+        value: "*"

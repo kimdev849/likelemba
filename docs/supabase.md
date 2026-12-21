@@ -108,3 +108,46 @@ Si l'application a besoin de stocker des images ou documents :
 
 - Retirer la ligne `DATABASE_URL` du `backend/.env` et rétablir `DB_DRIVER=pglite` pour revenir au mode développement local.
 - Supprimer les variables `EXPO_PUBLIC_SUPABASE_*` du mobile si le client n'est plus souhaité.
+
+## 6. Déploiement du backend sur Render
+
+Render n'a pas de connectivité IPv6 sortante. La connexion directe Supabase
+(`db.<ref>.supabase.co:5432`) est IPv6 uniquement : elle échoue depuis Render.
+
+### 6.1 Utiliser le pooler partagé Supabase (IPv4)
+
+Dans le tableau de bord Supabase → Database → Connection pooling, activer le
+pooler (Supavisor) puis copier la chaîne de connexion :
+
+- Session mode (port 5432) : conserve l'état de session et les requêtes préparées.
+  Recommandé pour un serveur long-running.
+- Transaction mode (port 6543) : pour du trafic court/bursty. Désactive les
+  requêtes préparées (le backend utilise des requêtes non nommées, compatible).
+
+Format (session mode) :
+```
+postgresql://postgres.<PROJECT_REF>:<MOT_DE_PASSE>@aws-0-<REGION>.pooler.supabase.com:5432/postgres?sslmode=require
+```
+
+Le nom d'utilisateur est `postgres.<PROJECT_REF>` (pas `postgres`). Le mot de
+passe est celui de la base Supabase (URL-encodé si nécessaire).
+
+### 6.2 Variables d'environnement Render
+
+Le fichier `render.yaml` à la racine du dépôt configure le service web. Renseigner
+au minimum dans Render → Environment :
+
+- `DATABASE_URL` : chaîne du pooler (ci-dessus).
+- `DB_DRIVER=pg`
+- `NODE_ENV=production`
+- Les secrets générés (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `OTP_SECRET`,
+  `PAYMENT_SANDBOX_WEBHOOK_SECRET`) sont générés par Render (`generateValue`).
+
+Ne jamais mettre de clé `service_role` dans le mobile.
+
+### 6.3 Vérification
+
+- Health check : `GET /health` doit renvoyer `{ "status": "ok" }`.
+- Au démarrage, les migrations sont appliquées automatiquement.
+- Mettre à jour `API_BASE_URL` dans Render et `EXPO_PUBLIC_API_URL` côté mobile
+  avec l'URL Render du backend.
