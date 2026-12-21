@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+.expo/
+web-build/
+
+# Environment (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Databases / local data
+.pglite/
+*.sqlite
+*.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.freebuff/
+
+# Test output
+coverage/
+.vitest/

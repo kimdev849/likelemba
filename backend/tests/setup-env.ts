@@ -1,0 +1,17 @@
+process.env.NODE_ENV = 'test';
+process.env.DB_DRIVER = 'pglite';
+process.env.PGLITE_DATA_DIR = '';
+process.env.JWT_ACCESS_SECRET = 'test-access-secret-0123456789abcdef0123456789';
+process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-0123456789abcdef0123456789';
+process.env.OTP_SECRET = 'test-otp-secret-0123456789abcdef0123456789abcdef';
+process.env.OTP_DEV_RETURN_CODE = 'true';
+process.env.PAYMENT_MODE = 'sandbox';
+process.env.PAYMENT_PROVIDER = 'sandbox';
+process.env.PAYMENT_SANDBOX_WEBHOOK_SECRET = 'test-webhook-secret';
+process.env.PROVIDER_FEE_FLAT = '0';
+process.env.PROVIDER_FEE_BPS = '0';
+process.env.COMMISSION_ENABLED = 'false';
+process.env.COMMISSION_RATE_BPS = '0';
+process.env.PUSH_NOTIFICATION_ENABLED = 'false';
+process.env.APP_BASE_URL = 'http://localhost:8081';
+process.env.CORS_ORIGINS = '*';

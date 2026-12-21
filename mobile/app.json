@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "LIKELEMBA+",
+    "slug": "likelemba-plus",
+    "scheme": "likelemba",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.likelemba.plus"
+    },
+    "android": {
+      "package": "com.likelemba.plus",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B6E4F",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "color": "#0B6E4F"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Autorise LIKELEMBA+ à accéder à tes photos pour l’image du groupe."
+        }
+      ]
+    ]
+  }
+}
