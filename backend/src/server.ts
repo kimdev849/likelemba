@@ -17,13 +17,14 @@ async function main() {
   const app = createApp({ db, env, paymentProvider });
 
   const stopScheduler = startScheduler(db, env);
-  const host = env.isProduction ? '0.0.0.0' : '127.0.0.1';
+  const host = process.env.HOST?.trim() || '0.0.0.0';
   const server = app.listen(env.port, host, () => {
     logger.info('server_started', {
       host,
       port: env.port,
       nodeEnv: env.nodeEnv,
       dbDriver: env.dbDriver,
+      smsProvider: env.smsProvider,
       paymentProvider: `${paymentProvider.name} (${env.paymentMode})`,
     });
   });
@@ -41,10 +42,20 @@ async function main() {
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
+function isDatabaseConnectionError(message: string): boolean {
+  return /ECONNREFUSED|ENOTFOUND|ETIMEDOUT|EHOSTUNREACH|EAI_AGAIN|timeout|terminated|password authentication|self-signed certificate|database .* does not exist|too many clients/i.test(
+    message,
+  );
+}
+
 main().catch((error) => {
   const message = error instanceof Error ? error.message : String(error);
   logger.error('server_start_failed', { error: message });
-  if (/supabase\.co|pooler\.supabase\.com/i.test(process.env.DATABASE_URL ?? '')) {
+  // Show the Supabase hint only for real connection errors, not for config errors.
+  if (
+    isDatabaseConnectionError(message) &&
+    /supabase\.co|pooler\.supabase\.com/i.test(process.env.DATABASE_URL ?? '')
+  ) {
     console.error('\n[LIKELEMBA+] Connexion Supabase échouée.');
     console.error('  - Vérifiez DATABASE_URL (pooler Supavisor, port 5432 session ou 6543 transaction, utilisateur postgres.<ref>).');
     console.error('  - Render n\'a pas d\'IPv6 sortant : la connexion directe (db.<ref>.supabase.co) échoue. Utilisez le pooler.');

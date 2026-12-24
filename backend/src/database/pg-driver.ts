@@ -1,6 +1,7 @@
 import pg from 'pg';
 import type { Db, Queryable, QueryResult } from './driver';
 import { normalizeRows } from './driver';
+import { logger } from '../shared/logger';
 
 // Return int8 (bigint) and numeric as JS numbers (amounts are small integers in FCFA).
 pg.types.setTypeParser(20, (value) => Number(value));
@@ -27,7 +28,14 @@ export async function createPgDb(connectionString: string): Promise<Db> {
   const pool = new pg.Pool({
     connectionString: cleanUrl,
     max: 10,
+    // Fail fast when the pooler is unreachable instead of hanging at startup.
+    connectionTimeoutMillis: 15000,
+    idleTimeoutMillis: 30000,
     ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+  });
+  // An idle client error (pooler restart, network drop) must not crash the process.
+  pool.on('error', (error) => {
+    logger.error('pg_pool_error', { error: error.message });
   });
 
   const wrap = (client: pg.Pool | pg.PoolClient): Queryable => ({
