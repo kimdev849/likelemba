@@ -31,6 +31,37 @@ describe('Authentification', () => {
     expect(me.body.data.user.phone).toBe('+242061234567');
   });
 
+  it('distingue inscription et connexion sans créer de compte en double', async () => {
+    const phone = '062345678';
+
+    const unknownLogin = await ctx.api.post('/api/v1/auth/send-otp').send({ phone, intent: 'LOGIN' });
+    expect(unknownLogin.status).toBe(404);
+    expect(unknownLogin.body.error.code).toBe('ACCOUNT_NOT_FOUND');
+
+    const signupSend = await ctx.api.post('/api/v1/auth/send-otp').send({ phone, intent: 'SIGNUP' });
+    expect(signupSend.status).toBe(200);
+    const signupVerify = await ctx.api
+      .post('/api/v1/auth/verify-otp')
+      .send({ phone, code: signupSend.body.data.devCode, intent: 'SIGNUP' });
+    expect(signupVerify.status).toBe(200);
+    expect(signupVerify.body.data.isNewUser).toBe(true);
+
+    const duplicate = await ctx.api.post('/api/v1/auth/send-otp').send({ phone, intent: 'SIGNUP' });
+    expect(duplicate.status).toBe(409);
+    expect(duplicate.body.error.code).toBe('PHONE_ALREADY_REGISTERED');
+
+    const users = await ctx.db.query<any>('SELECT id FROM users WHERE phone = $1', ['+242062345678']);
+    expect(users.rows).toHaveLength(1);
+
+    const loginSend = await ctx.api.post('/api/v1/auth/send-otp').send({ phone, intent: 'LOGIN' });
+    expect(loginSend.status).toBe(200);
+    const loginVerify = await ctx.api
+      .post('/api/v1/auth/verify-otp')
+      .send({ phone, code: loginSend.body.data.devCode, intent: 'LOGIN' });
+    expect(loginVerify.status).toBe(200);
+    expect(loginVerify.body.data.isNewUser).toBe(false);
+  });
+
   it('refuse un code OTP incorrect et un mauvais numéro', async () => {
     await ctx.api.post('/api/v1/auth/send-otp').send({ phone: '+242061234560' });
     const bad = await ctx.api.post('/api/v1/auth/verify-otp').send({ phone: '+242061234560', code: '000000' });

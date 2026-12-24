@@ -6,7 +6,7 @@ import { getAuthUser } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import type { RateLimiters } from '../../middleware/rate-limit';
 import { writeAudit } from '../../shared/events';
-import { forbidden } from '../../shared/errors';
+import { conflict, forbidden, notFound } from '../../shared/errors';
 import { asyncHandler, send } from '../../shared/http';
 import { newId } from '../../shared/ids';
 import { normalizePhone } from '../../shared/phone';
@@ -17,6 +17,8 @@ import { ensureNotificationPreferences, findUserById, serializeUser, type UserRo
 const phoneSchema = z.object({
   phone: z.string().min(6).max(25),
   countryCode: z.string().length(2).optional(),
+  // Optional for backward compatibility: SIGNUP refuses existing accounts, LOGIN refuses unknown numbers.
+  intent: z.enum(['SIGNUP', 'LOGIN']).optional(),
 });
 
 const sendOtpSchema = phoneSchema;
@@ -35,8 +37,17 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
     limiters.otpSend,
     validate({ body: sendOtpSchema }),
     asyncHandler(async (req, res) => {
-      const { phone, countryCode } = req.body;
+      const { phone, countryCode, intent } = req.body;
       const normalized = normalizePhone(phone, countryCode || 'CG');
+      const existing = await db
+        .query<{ id: string }>('SELECT id FROM users WHERE phone = $1', [normalized])
+        .then((r) => r.rows[0]);
+      if (intent === 'SIGNUP' && existing) {
+        throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
+      }
+      if (intent === 'LOGIN' && !existing) {
+        throw notFound('ACCOUNT_NOT_FOUND', 'Aucun compte avec ce numéro. Inscrivez-vous.');
+      }
       const { code, expiresInSeconds } = await issueOtp(db, env, { phone: normalized, purpose: 'AUTH' });
       send(res, {
         phone: normalized,
@@ -52,7 +63,7 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
     limiters.otpVerify,
     validate({ body: verifyOtpSchema }),
     asyncHandler(async (req, res) => {
-      const { phone, countryCode, code, deviceInfo } = req.body;
+      const { phone, countryCode, code, deviceInfo, intent } = req.body;
       const normalized = normalizePhone(phone, countryCode || 'CG');
       await verifyOtp(db, env, { phone: normalized, purpose: 'AUTH', code });
 
@@ -62,6 +73,9 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
           .then((r) => r.rows[0]);
         let isNewUser = false;
         if (!user) {
+          if (intent === 'LOGIN') {
+            throw notFound('ACCOUNT_NOT_FOUND', 'Aucun compte avec ce numéro. Inscrivez-vous.');
+          }
           const inserted = await tx.query<UserRow>(
             `INSERT INTO users (id, phone, phone_verified_at, country_code, role, status)
              VALUES ($1, $2, now(), $3, 'MEMBER', 'ACTIVE') RETURNING *`,
@@ -77,6 +91,8 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
             entityId: user.id,
             newValue: { phone: normalized },
           });
+        } else if (intent === 'SIGNUP') {
+          throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
         }
         if (user.status === 'SUSPENDED') throw forbidden('ACCOUNT_SUSPENDED', 'Ce compte est suspendu.');
         if (user.status !== 'ACTIVE') throw forbidden('ACCOUNT_INACTIVE', 'Ce compte n’est pas actif.');
