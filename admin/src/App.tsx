@@ -9,6 +9,7 @@ import { GroupDetailPage, GroupsPage } from './pages/Groups';
 import { PaymentDetailPage, PaymentsPage, PayoutDetailPage, PayoutsPage } from './pages/Payments';
 import { AuditLogsPage, WebhooksPage } from './pages/Operations';
 import { ComplaintDetailPage, ComplaintsPage } from './pages/Complaints';
+import AccountPage from './pages/Account';
 
 type IconName =
   | 'overview'
@@ -171,6 +172,9 @@ function Layout() {
               <span className="mono">{user.phone}</span>
             </span>
           </div>
+          <NavLink to="/account" className="btn btn-small btn-ghost account-link">
+            Mon compte
+          </NavLink>
           <button type="button" className="btn btn-small btn-ghost" onClick={signOut}>
             Déconnexion
           </button>
@@ -244,6 +248,7 @@ function Root() {
           <Route path="/complaints" element={<ComplaintsPage />} />
           <Route path="/complaints/:complaintId" element={<ComplaintDetailPage />} />
           <Route path="/audit" element={<AuditLogsPage />} />
+          <Route path="/account" element={<AccountPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

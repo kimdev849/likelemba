@@ -154,6 +154,22 @@ export async function api<T = any>(path: string, options: RequestOptions = {}): 
   return json as T;
 }
 
+/** Update the signed-in admin's own email and/or password. */
+export async function updateMe(input: {
+  currentPassword: string;
+  email?: string | null;
+  newPassword?: string;
+}): Promise<AdminUser> {
+  const res = await api<{ data: { user: AdminUser } }>('/auth/me', {
+    method: 'PATCH',
+    body: input,
+  });
+  const user = res.data.user;
+  const session = getSession();
+  if (session) setSession({ ...session, user });
+  return user;
+}
+
 /** Verify the stored session against the API (role + account status). */
 export async function verifySession(): Promise<AdminUser | null> {
   const session = getSession();

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AppDeps } from '../../context';
 import type { RequestHandler } from 'express';
 import { getAuthUser } from '../../middleware/auth';
+import { queryOne } from '../../database/sql';
 import { validate } from '../../middleware/validate';
 import type { RateLimiters } from '../../middleware/rate-limit';
 import { writeAudit } from '../../shared/events';
@@ -269,6 +270,69 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
         entityId: user.id,
       });
       send(res, { ok: true });
+    }),
+  );
+
+  // --- Update own account (email and/or password) ---
+  const updateMeSchema = z
+    .object({
+      currentPassword: z.string().min(1, 'Le mot de passe actuel est requis.').max(200),
+      email: z.union([z.string().trim().max(120).email('Adresse e-mail invalide.'), z.null()]).optional(),
+      newPassword: passwordSchema.optional(),
+    })
+    .refine((v) => v.email !== undefined || v.newPassword !== undefined, {
+      message: 'Aucune modification fournie.',
+    });
+
+  router.patch(
+    '/me',
+    requireAuth,
+    validate({ body: updateMeSchema }),
+    asyncHandler(async (req, res) => {
+      const authUser = getAuthUser(req);
+      const { currentPassword, email, newPassword } = req.body;
+      await db.tx(async (tx) => {
+        const row = await tx.query<UserRow & { password_hash: string | null }>(
+          'SELECT * FROM users WHERE id = $1 FOR UPDATE',
+          [authUser.id],
+        );
+        const user = row.rows[0];
+        if (!user) throw forbidden('ACCOUNT_NOT_FOUND', 'Compte introuvable.');
+        if (user.status === 'DELETED') throw conflict('USER_DELETED', 'Ce compte est supprimé.');
+        if (!user.password_hash) {
+          throw badRequest('PASSWORD_NOT_SET', "Ce compte n'a pas de mot de passe.");
+        }
+        const valid = await verifyPassword(currentPassword, user.password_hash);
+        if (!valid) {
+          throw unauthorized('INVALID_CREDENTIALS', 'Mot de passe actuel incorrect.');
+        }
+        const oldEmail = user.email ?? null;
+        const newEmail = email === undefined ? oldEmail : email === null ? null : String(email).trim().toLowerCase();
+        if (newEmail !== null && newEmail !== oldEmail) {
+          const taken = await queryOne<{ id: string }>(
+            tx,
+            'SELECT id FROM users WHERE lower(email) = $1 AND id <> $2',
+            [newEmail, authUser.id],
+          );
+          if (taken) throw conflict('EMAIL_ALREADY_USED', 'Cette adresse e-mail est déjà utilisée par un autre compte.');
+        }
+        const newPasswordHash = newPassword ? await hashPassword(newPassword) : user.password_hash;
+        await tx.query(
+          'UPDATE users SET email = $2, password_hash = $3, updated_at = now() WHERE id = $1',
+          [authUser.id, newEmail, newPasswordHash],
+        );
+        await writeAudit(tx, {
+          actorId: authUser.id,
+          action: 'SELF_ACCOUNT_UPDATED',
+          entityType: 'user',
+          entityId: authUser.id,
+          oldValue: { email: oldEmail, passwordChanged: false },
+          newValue: { email: newEmail, passwordChanged: Boolean(newPassword) },
+        });
+      });
+      const updated = await findUserById(db, authUser.id);
+      if (!updated) throw forbidden('ACCOUNT_NOT_FOUND', 'Compte introuvable.');
+      send(res, { user: serializeUser(updated) });
     }),
   );
 
