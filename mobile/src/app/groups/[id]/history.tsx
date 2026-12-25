@@ -17,16 +17,14 @@ export default function HistoryScreen() {
 
   if (history.isLoading && !history.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Historique" back />
+      <Screen scroll={false} header={<Header title="Historique" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (history.isError && !history.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Historique" back />
+      <Screen scroll={false} header={<Header title="Historique" back />}>
         <ErrorState message={errorMessage(history.error)} onRetry={() => history.refetch()} />
       </Screen>
     );
@@ -34,42 +32,46 @@ export default function HistoryScreen() {
   const events = history.data?.events ?? [];
 
   return (
-    <Screen>
-      <Header title="Historique du groupe" subtitle={groupQuery.data?.group.name} back />
+    <Screen header={<Header title="Historique du groupe" subtitle={groupQuery.data?.group.name} back />}>
       {events.length === 0 ? (
-        <Card>
-          <EmptyState icon="time-outline" title="Aucun événement" />
+        <Card variant="flat">
+          <EmptyState icon="time-outline" title="Aucun événement" message="Les actions importantes du groupe seront tracées ici." />
         </Card>
       ) : (
-        events.map((e) => (
-          <View key={e.id} style={styles.row}>
-            <View style={styles.dotWrap}>
-              <View style={styles.dot} />
-              <View style={styles.line} />
+        <Card>
+          {events.map((e, index) => (
+            <View key={e.id} style={styles.row}>
+              <View style={styles.dotWrap}>
+                <View style={styles.dot} />
+                {index < events.length - 1 ? <View style={styles.line} /> : null}
+              </View>
+              <View style={[styles.eventBody, index < events.length - 1 && { paddingBottom: spacing.md }]}>
+                <Text style={styles.message}>{e.message}</Text>
+                <Text style={styles.meta}>
+                  {formatDateTime(e.createdAt)}
+                  {e.actorFirstName ? ` — ${e.actorFirstName}` : ''}
+                </Text>
+              </View>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.message}>{e.message}</Text>
-              <Text style={styles.meta}>
-                {formatDateTime(e.createdAt)}
-                {e.actorFirstName ? ` • ${e.actorFirstName}` : ''}
-              </Text>
-            </View>
-          </View>
-        ))
+          ))}
+        </Card>
       )}
-      <Text style={styles.footer}>
-        <Ionicons name="lock-closed-outline" size={12} color={colors.textMuted} /> L’historique est conservé après la fin d’un cycle.
-      </Text>
+      <View style={styles.footerRow}>
+        <Ionicons name="lock-closed-outline" size={13} color={colors.textMuted} />
+        <Text style={styles.footer}>L’historique est conservé après la fin d’un cycle.</Text>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.sm },
-  dotWrap: { width: 16, alignItems: 'center' },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary, marginTop: 5 },
-  line: { flex: 1, width: 2, backgroundColor: colors.border, marginTop: 4 },
+  row: { flexDirection: 'row', gap: spacing.md },
+  dotWrap: { width: 14, alignItems: 'center' },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.primary, marginTop: 6 },
+  line: { flex: 1, width: 1.5, backgroundColor: colors.divider, marginTop: 4 },
+  eventBody: { flex: 1 },
   message: { ...typography.body, color: colors.text },
   meta: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
-  footer: { ...typography.small, color: colors.textMuted, textAlign: 'center', marginTop: spacing.lg },
+  footerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: spacing.sm },
+  footer: { ...typography.small, color: colors.textMuted },
 });

@@ -3,6 +3,7 @@ import type { Env } from '../../config/env';
 import type { Queryable } from '../../database/driver';
 import { query, queryOne } from '../../database/sql';
 import { AppError, badRequest, tooManyRequests } from '../../shared/errors';
+import { createSmsProvider } from '../../integrations/sms-provider';
 import { newId, randomNumericCode } from '../../shared/ids';
 import { logger } from '../../shared/logger';
 
@@ -33,9 +34,16 @@ export async function issueOtp(
      VALUES ($1, $2, $3, $4, $5)`,
     [newId(), input.phone, input.purpose, hashCode(env, input.phone, input.purpose, code), expiresAt.toISOString()],
   );
-  // SMS delivery: console provider for now (real SMS gateway contract pending).
+  // SMS delivery: console simulation for now (real SMS gateway contract pending).
   logger.info('otp_issued', { phone: input.phone, purpose: input.purpose, provider: env.smsProvider });
-  if (!env.isProduction) {
+  const smsProvider = createSmsProvider(env);
+  await smsProvider.sendOtp({
+    phone: input.phone,
+    code,
+    purpose: input.purpose,
+    expiresInSeconds: env.otpTtlSeconds,
+  });
+  if (!env.isProduction && env.otpDevReturnCode) {
     logger.info('otp_dev_code', { phone: input.phone, purpose: input.purpose, code });
   }
   return { code, expiresInSeconds: env.otpTtlSeconds };

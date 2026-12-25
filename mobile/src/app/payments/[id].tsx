@@ -20,16 +20,14 @@ export default function PaymentDetailScreen() {
 
   if (paymentQuery.isLoading && !paymentQuery.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Paiement" back />
+      <Screen scroll={false} header={<Header title="Paiement" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (paymentQuery.isError && !paymentQuery.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Paiement" back />
+      <Screen scroll={false} header={<Header title="Paiement" back />}>
         <ErrorState message={errorMessage(paymentQuery.error)} onRetry={() => paymentQuery.refetch()} />
       </Screen>
     );
@@ -51,15 +49,38 @@ export default function PaymentDetailScreen() {
   };
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={paymentQuery.isRefetching} onRefresh={() => { void paymentQuery.refetch(); }} />}>
-      <Header title="Paiement" subtitle={payment.groupName ?? undefined} back />
+    <Screen
+      header={<Header title="Paiement" subtitle={payment.groupName ?? undefined} back />}
+      refreshControl={
+        <RefreshControl
+          refreshing={paymentQuery.isRefetching}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+          onRefresh={() => {
+            void paymentQuery.refetch();
+          }}
+        />
+      }
+      footer={
+        isPending ? (
+          <Button title="Vérifier le statut" icon="refresh" onPress={onVerify} loading={verify.isPending} />
+        ) : isFailed ? (
+          <Button title="Retourner aux groupes" variant="outline" onPress={() => router.replace('/(tabs)/groups')} />
+        ) : undefined
+      }
+    >
       <ErrorBanner message={error} />
 
-      <Card style={{ alignItems: 'center' }}>
-        <View style={[styles.statusIcon, { backgroundColor: isSuccess ? colors.successLight : isFailed ? colors.dangerLight : colors.warningLight }]}>
+      <Card style={styles.summaryCard}>
+        <View
+          style={[
+            styles.statusIcon,
+            { backgroundColor: isSuccess ? colors.successLight : isFailed ? colors.dangerLight : colors.warningLight },
+          ]}
+        >
           <Ionicons
             name={isSuccess ? 'checkmark-circle' : isFailed ? 'close-circle' : 'time'}
-            size={34}
+            size={32}
             color={isSuccess ? colors.success : isFailed ? colors.danger : colors.warning}
           />
         </View>
@@ -70,7 +91,7 @@ export default function PaymentDetailScreen() {
 
       {isPending ? (
         <InfoBanner
-          message="Paiement en attente de confirmation. Ne paie pas une deuxième fois. Appuie sur « Vérifier le statut » après avoir validé sur ton téléphone."
+          message="Paiement en attente de confirmation. Ne paie pas une deuxième fois. Vérifie le statut après avoir validé sur ton téléphone."
           tone="warning"
         />
       ) : null}
@@ -86,33 +107,27 @@ export default function PaymentDetailScreen() {
         />
       ) : null}
 
-      {isPending ? (
-        <Button title="Vérifier le statut" icon="refresh" onPress={onVerify} loading={verify.isPending} style={{ marginBottom: spacing.md }} />
-      ) : null}
-      {isFailed ? (
-        <Button title="Réessayer depuis le groupe" variant="outline" onPress={() => router.replace('/(tabs)/groups')} style={{ marginBottom: spacing.md }} />
-      ) : null}
-
       <Card>
         <Text style={styles.cardTitle}>Détails</Text>
         <KeyValue label="Statut" value={display.label} strong />
         <KeyValue label="Groupe" value={payment.groupName ?? '—'} />
         <KeyValue label="Opérateur" value={operatorLabel(payment.operator)} />
-        <KeyValue label="Numéro débité" value={payment.phoneMasked} />
-        <KeyValue label="Date de création" value={formatDateTime(payment.createdAt)} />
-        <KeyValue label="Montant cotisation" value={formatFcfa(payment.amount)} />
-        <KeyValue label="Frais opérateur" value={formatFcfa(payment.providerFee)} />
-        <KeyValue label="Commission LIKELEMBA+" value={formatFcfa(payment.platformFee)} />
-        <KeyValue label="Total débité" value={formatFcfa(payment.totalDebited)} strong />
+        <KeyValue label="Numéro débité" value={payment.phoneMasked} tabular />
+        <KeyValue label="Date" value={formatDateTime(payment.createdAt)} tabular />
+        <KeyValue label="Cotisation" value={formatFcfa(payment.amount)} tabular />
+        <KeyValue label="Frais opérateur" value={formatFcfa(payment.providerFee)} tabular />
+        <KeyValue label="Commission LIKELEMBA+" value={formatFcfa(payment.platformFee)} tabular />
+        <View style={styles.divider} />
+        <KeyValue label="Total débité" value={formatFcfa(payment.totalDebited)} strong tabular />
         {payment.failureReason ? <KeyValue label="Motif d’échec" value={payment.failureReason} /> : null}
       </Card>
 
       <Card>
         <Text style={styles.cardTitle}>Cotisations couvertes</Text>
         {payment.items.map((item, index) => (
-          <View key={`${item.contributionId}-${index}`} style={styles.itemRow}>
+          <View key={`${item.contributionId}-${index}`} style={[styles.itemRow, index > 0 && styles.itemBorder]}>
             <Text style={styles.itemLabel}>
-              Tour {item.periodNumber} • tête n°{item.headNumber} • échéance {formatDate(item.dueDate)}
+              Tour {item.periodNumber} — tête n°{item.headNumber} — {formatDate(item.dueDate)}
             </Text>
             <Text style={styles.itemAmount}>{formatFcfa(item.amount)}</Text>
           </View>
@@ -120,13 +135,15 @@ export default function PaymentDetailScreen() {
       </Card>
 
       {isSuccess ? (
-        <Card style={{ backgroundColor: colors.primaryLight, borderColor: colors.primaryLight }}>
-          <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Reçu</Text>
+        <Card variant="tinted">
+          <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Reçu de paiement</Text>
           <KeyValue label="Application" value={payment.receipt.application} />
-          <KeyValue label="Référence" value={payment.receipt.reference} />
-          {payment.receipt.providerReference ? <KeyValue label="Référence prestataire" value={payment.receipt.providerReference} /> : null}
-          <KeyValue label="Date" value={formatDateTime(payment.receipt.date)} />
-          <KeyValue label="Montant confirmé" value={formatFcfa(payment.receipt.amount)} strong />
+          <KeyValue label="Référence" value={payment.receipt.reference} tabular />
+          {payment.receipt.providerReference ? (
+            <KeyValue label="Référence prestataire" value={payment.receipt.providerReference} tabular />
+          ) : null}
+          <KeyValue label="Date" value={formatDateTime(payment.receipt.date)} tabular />
+          <KeyValue label="Montant confirmé" value={formatFcfa(payment.receipt.amount)} strong tabular />
         </Card>
       ) : null}
     </Screen>
@@ -134,11 +151,14 @@ export default function PaymentDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  statusIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
-  amount: { ...typography.title, color: colors.text, marginBottom: spacing.xs },
-  meta: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs },
+  summaryCard: { alignItems: 'center', paddingVertical: spacing.xl },
+  statusIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
+  amount: { ...typography.amountLg, color: colors.text, marginBottom: spacing.xs },
+  meta: { ...typography.small, ...typography.tabular, color: colors.textSecondary, marginTop: spacing.xs },
   cardTitle: { ...typography.subheading, color: colors.text, marginBottom: spacing.sm },
-  itemRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm, paddingVertical: 6 },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.xs },
+  itemRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: 8 },
+  itemBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   itemLabel: { ...typography.caption, color: colors.textSecondary, flex: 1 },
-  itemAmount: { ...typography.captionStrong, color: colors.text },
+  itemAmount: { ...typography.captionStrong, ...typography.tabular, color: colors.text },
 });

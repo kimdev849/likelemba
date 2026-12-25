@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Screen, Header } from '@/components/layout';
-import { Badge, Button, Card, EmptyState, ErrorBanner, ErrorState, InfoBanner, LoadingState, SectionTitle, TextField } from '@/components/ui';
+import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorBanner, ErrorState, InfoBanner, LoadingState, SectionTitle, TextField } from '@/components/ui';
 import {
   useCreatePaymentMethod,
   useDeletePaymentMethod,
@@ -28,6 +29,7 @@ export default function PaymentMethodsScreen() {
   const [info, setInfo] = useState<string | null>(null);
   const [pendingVerification, setPendingVerification] = useState<{ methodId: string; phone: string; devCode?: string } | null>(null);
   const [code, setCode] = useState('');
+  const [confirmRemove, setConfirmRemove] = useState<{ methodId: string; label: string } | null>(null);
 
   const startAdd = async () => {
     setError(null);
@@ -78,22 +80,19 @@ export default function PaymentMethodsScreen() {
     }
   };
 
-  const onRemove = (methodId: string, label: string) =>
-    Alert.alert('Supprimer le numéro', `Supprimer ${label} ?`, [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Supprimer',
-        style: 'destructive',
-        onPress: async () => {
-          setError(null);
-          try {
-            await remove.mutateAsync(methodId);
-          } catch (e) {
-            setError(errorMessage(e));
-          }
-        },
-      },
-    ]);
+  const onRemove = (methodId: string, label: string) => setConfirmRemove({ methodId, label });
+
+  const confirmRemoveMethod = async () => {
+    if (!confirmRemove) return;
+    setError(null);
+    try {
+      await remove.mutateAsync(confirmRemove.methodId);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setConfirmRemove(null);
+    }
+  };
 
   const onReverify = async (methodId: string) => {
     setError(null);
@@ -110,16 +109,14 @@ export default function PaymentMethodsScreen() {
 
   if (query.isLoading && !query.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Moyens de paiement" back />
+      <Screen scroll={false} header={<Header title="Moyens de paiement" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (query.isError && !query.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Moyens de paiement" back />
+      <Screen scroll={false} header={<Header title="Moyens de paiement" back />}>
         <ErrorState message={errorMessage(query.error)} onRetry={() => query.refetch()} />
       </Screen>
     );
@@ -127,18 +124,17 @@ export default function PaymentMethodsScreen() {
   const methods = query.data?.paymentMethods ?? [];
 
   return (
-    <Screen>
-      <Header title="Moyens de paiement" subtitle="Numéros Mobile Money vérifiés" back />
+    <Screen header={<Header title="Moyens de paiement" subtitle="Numéros Mobile Money vérifiés" back />}>
       <ErrorBanner message={error} />
       {info ? <InfoBanner message={info} tone="success" /> : null}
       <InfoBanner
-        message="Un numéro doit être vérifié par code avant de payer ou de recevoir une cagnotte. Un numéro non vérifié n’est jamais utilisé par défaut."
+        message="Un numéro doit être vérifié par code SMS avant de payer ou de recevoir une cagnotte."
         tone="info"
       />
 
       <SectionTitle>Mes numéros</SectionTitle>
       {methods.length === 0 ? (
-        <Card>
+        <Card variant="flat">
           <EmptyState icon="card-outline" title="Aucun numéro" message="Ajoute ton numéro MTN Mobile Money ou Airtel Money." />
         </Card>
       ) : (
@@ -148,31 +144,33 @@ export default function PaymentMethodsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.phone}>{m.phone}</Text>
                 <Text style={styles.meta}>
-                  {operatorLabel(m.operator)} • ajouté le {formatDate(m.createdAt)}
-                  {m.isDefault ? ' • par défaut' : ''}
+                  {operatorLabel(m.operator)} — ajouté le {formatDate(m.createdAt)}
+                  {m.isDefault ? ' — par défaut' : ''}
                 </Text>
               </View>
               <Badge display={m.verified ? { label: 'Vérifié', tone: 'success' } : { label: 'Non vérifié', tone: 'warning' }} small />
             </View>
             {pendingVerification?.methodId === m.id ? (
               <View style={{ marginTop: spacing.md }}>
-                {pendingVerification.devCode ? <InfoBanner message={`Mode développement : code de test ${pendingVerification.devCode}`} tone="info" /> : null}
+                {pendingVerification.devCode ? (
+                  <InfoBanner message={`Mode développement : code de test ${pendingVerification.devCode}`} tone="info" />
+                ) : null}
                 <TextField
                   placeholder="Code à 6 chiffres"
                   keyboardType="number-pad"
                   maxLength={6}
                   value={code}
-                  onChangeText={(v) => setCode(v.replace(/\D/g, ''))}
+                  onChangeText={(v: string) => setCode(v.replace(/\D/g, ''))}
                 />
                 <Button title="Vérifier ce numéro" onPress={() => confirmVerify(m.id)} loading={verify.isPending} />
               </View>
             ) : (
-              <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' }}>
+              <View style={styles.actionsRow}>
                 {!m.verified ? (
                   <Button title="Renvoyer un code" size="sm" variant="secondary" onPress={() => onReverify(m.id)} loading={update.isPending} />
                 ) : null}
                 {m.verified && !m.isDefault ? (
-                  <Button title="Définir par défaut" size="sm" variant="outline" onPress={() => onSetDefault(m.id)} loading={update.isPending} />
+                  <Button title="Par défaut" size="sm" variant="outline" onPress={() => onSetDefault(m.id)} loading={update.isPending} />
                 ) : null}
                 <Button title="Supprimer" size="sm" variant="danger" onPress={() => onRemove(m.id, m.phone)} />
               </View>
@@ -183,12 +181,25 @@ export default function PaymentMethodsScreen() {
 
       <SectionTitle>Ajouter un numéro</SectionTitle>
       <Card>
-        <View style={styles.rowWrap}>
+        <View style={styles.operatorRow}>
           {(['MTN_MOMO', 'AIRTEL_MONEY'] as Operator[]).map((op) => {
             const active = operator === op;
             return (
-              <Pressable key={op} onPress={() => setOperator(op)} style={[styles.option, active && styles.optionActive]}>
-                <Text style={[styles.optionText, active && { color: colors.white }]}>{operatorLabel(op)}</Text>
+              <Pressable
+                key={op}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                onPress={() => setOperator(op)}
+                style={[styles.operatorCard, active && styles.operatorCardActive]}
+              >
+                <Ionicons
+                  name={active ? 'radio-button-on' : 'radio-button-off'}
+                  size={18}
+                  color={active ? colors.primary : colors.textMuted}
+                />
+                <Text style={[styles.operatorText, active && { color: colors.primaryDark }]} numberOfLines={1}>
+                  {operatorLabel(op)}
+                </Text>
               </Pressable>
             );
           })}
@@ -196,24 +207,48 @@ export default function PaymentMethodsScreen() {
         <View style={{ height: spacing.md }} />
         <TextField
           label="Numéro Mobile Money"
-          placeholder="Ex. 06 123 45 67"
+          placeholder="06 123 45 67"
           keyboardType="phone-pad"
+          prefix={<Text style={styles.prefix}>+242</Text>}
           value={phone}
           onChangeText={setPhone}
           hint="Congo (+242) par défaut"
         />
         <Button title="Ajouter et vérifier" icon="add" onPress={startAdd} loading={create.isPending} disabled={phone.trim().length < 6} />
       </Card>
+
+      <ConfirmDialog
+        visible={Boolean(confirmRemove)}
+        title="Supprimer le numéro"
+        message={confirmRemove ? `Supprimer ${confirmRemove.label} ?` : ''}
+        confirmLabel="Supprimer"
+        destructive
+        loading={remove.isPending}
+        onCancel={() => setConfirmRemove(null)}
+        onConfirm={() => void confirmRemoveMethod()}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  phone: { ...typography.subheading, color: colors.text },
+  phone: { ...typography.subheading, ...typography.tabular, color: colors.text },
   meta: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
-  rowWrap: { flexDirection: 'row', gap: spacing.sm },
-  option: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  optionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  optionText: { ...typography.captionStrong, color: colors.textSecondary },
+  actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
+  operatorRow: { gap: spacing.sm },
+  operatorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  operatorCardActive: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
+  operatorText: { ...typography.bodyStrong, color: colors.textSecondary, flex: 1 },
+  prefix: { ...typography.bodyStrong, ...typography.tabular, color: colors.textSecondary },
 });

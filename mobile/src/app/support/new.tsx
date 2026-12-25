@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen, Header } from '@/components/layout';
-import { Button, Card, ErrorBanner, TextField } from '@/components/ui';
+import { Button, Card, Chip, ErrorBanner, TextField } from '@/components/ui';
 import { useCreateComplaint, useGroups } from '@/services/queries';
 import { errorMessage } from '@/services/http';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 import { COMPLAINT_CATEGORIES } from '@/utils/status';
 
 export default function NewComplaintScreen() {
@@ -35,33 +35,48 @@ export default function NewComplaintScreen() {
     }
   };
 
+  const groupList = groups.data?.groups ?? [];
+
   return (
-    <Screen>
-      <Header title="Nouvelle réclamation" back />
+    <Screen
+      header={<Header title="Nouvelle réclamation" back />}
+      footer={
+        <Button
+          title="Envoyer la réclamation"
+          onPress={submit}
+          loading={create.isPending}
+          disabled={description.trim().length < 10}
+        />
+      }
+    >
       <ErrorBanner message={error} />
       <Text style={styles.label}>Catégorie</Text>
       <View style={styles.optionsRow}>
-        {COMPLAINT_CATEGORIES.map((c) => {
-          const active = category === c.value;
-          return (
-            <Pressable key={c.value} onPress={() => setCategory(c.value)} style={[styles.option, active && styles.optionActive]}>
-              <Text style={[styles.optionText, active && { color: colors.white }]}>{c.label}</Text>
-            </Pressable>
-          );
-        })}
+        {COMPLAINT_CATEGORIES.map((c) => (
+          <Chip
+            key={c.value}
+            label={c.label}
+            active={category === c.value}
+            onPress={() => setCategory(c.value)}
+          />
+        ))}
       </View>
 
-      <Text style={styles.label}>Groupe concerné (optionnel)</Text>
-      <View style={styles.optionsRow}>
-        {(groups.data?.groups ?? []).map((g) => {
-          const active = groupId === g.id;
-          return (
-            <Pressable key={g.id} onPress={() => setGroupId(active ? null : g.id)} style={[styles.option, active && styles.optionActive]}>
-              <Text style={[styles.optionText, active && { color: colors.white }]}>{g.name}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {groupList.length > 0 ? (
+        <>
+          <Text style={styles.label}>Groupe concerné (optionnel)</Text>
+          <View style={styles.optionsRow}>
+            {groupList.map((g) => (
+              <Chip
+                key={g.id}
+                label={g.name}
+                active={groupId === g.id}
+                onPress={() => setGroupId(groupId === g.id ? null : g.id)}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
 
       <Card>
         <TextField
@@ -71,11 +86,10 @@ export default function NewComplaintScreen() {
           onChangeText={setDescription}
           multiline
           maxLength={2000}
-          hint={`${description.trim().length}/2000 caractères`}
+          hint={`${description.trim().length}/2000 caractères (10 minimum)`}
         />
-        <Button title="Envoyer la réclamation" onPress={submit} loading={create.isPending} disabled={description.trim().length < 10} />
         <Text style={styles.small}>
-          Une réclamation crée une référence de suivi. Elle ne remplace pas une contestation auprès de ton opérateur Mobile Money.
+          Une référence de suivi est créée automatiquement. Elle ne remplace pas une contestation auprès de ton opérateur Mobile Money.
         </Text>
       </Card>
     </Screen>
@@ -85,8 +99,5 @@ export default function NewComplaintScreen() {
 const styles = StyleSheet.create({
   label: { ...typography.label, color: colors.text, marginBottom: spacing.sm, marginTop: spacing.xs },
   optionsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
-  option: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  optionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  optionText: { ...typography.captionStrong, color: colors.textSecondary },
-  small: { ...typography.small, color: colors.textMuted, marginTop: spacing.sm },
+  small: { ...typography.small, color: colors.textMuted, marginTop: spacing.xs },
 });

@@ -15,16 +15,14 @@ export default function SupportScreen() {
 
   if (complaints.isLoading && !complaints.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Support" back />
+      <Screen scroll={false} header={<Header title="Support" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (complaints.isError && !complaints.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Support" back />
+      <Screen scroll={false} header={<Header title="Support" back />}>
         <ErrorState message={errorMessage(complaints.error)} onRetry={() => complaints.refetch()} />
       </Screen>
     );
@@ -32,15 +30,26 @@ export default function SupportScreen() {
   const list = complaints.data?.complaints ?? [];
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={complaints.isRefetching} onRefresh={() => { void complaints.refetch(); }} />}>
-      <Header title="Support et réclamations" subtitle="Signale un problème lié à un paiement ou une cagnotte" back />
-      <Button title="Nouvelle réclamation" icon="add" onPress={() => router.push('/support/new')} style={{ marginBottom: spacing.md }} />
+    <Screen
+      header={<Header title="Support et réclamations" subtitle="Suivi de tes demandes" back />}
+      refreshControl={
+        <RefreshControl
+          refreshing={complaints.isRefetching}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+          onRefresh={() => {
+            void complaints.refetch();
+          }}
+        />
+      }
+      footer={<Button title="Nouvelle réclamation" icon="add" onPress={() => router.push('/support/new')} />}
+    >
       {list.length === 0 ? (
-        <Card>
+        <Card variant="flat">
           <EmptyState
             icon="help-buoy-outline"
             title="Aucune réclamation"
-            message="Si un paiement n’est pas reconnu ou qu’une cagnotte n’arrive pas, crée une réclamation : elle sera suivie avec sa référence."
+            message="Si un paiement n’est pas reconnu ou qu’une cagnotte n’arrive pas, ouvre une réclamation suivie par référence."
           />
         </Card>
       ) : (
@@ -65,8 +74,8 @@ export default function SupportScreen() {
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  ref: { ...typography.captionStrong, color: colors.primaryDark, letterSpacing: 1 },
+  ref: { ...typography.captionStrong, ...typography.tabular, color: colors.primaryDark, letterSpacing: 0.8 },
   category: { ...typography.bodyStrong, color: colors.text, marginTop: spacing.xs },
   desc: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
-  meta: { ...typography.small, color: colors.textMuted, marginTop: 4 },
+  meta: { ...typography.small, color: colors.textMuted, marginTop: 6 },
 });

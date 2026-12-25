@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { Env } from '../../config/env';
-import type { Queryable } from '../../database/driver';
+import type { Db, Queryable } from '../../database/driver';
 import { queryOne } from '../../database/sql';
 import { unauthorized } from '../../shared/errors';
 import { newId } from '../../shared/ids';
@@ -23,6 +23,13 @@ export type RefreshPayload = {
 };
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+/** Internal signal: an already rotated refresh token was replayed. */
+class RefreshReuseError extends Error {
+  constructor(readonly sessionId: string) {
+    super('REFRESH_TOKEN_REUSED');
+  }
+}
 
 export async function createSessionTokens(
   q: Queryable,
@@ -58,9 +65,11 @@ export async function createSessionTokens(
 
 /**
  * Rotate a refresh token: the old session is revoked and a new one is created.
+ * The rotation runs in one transaction and locks the session row, so two
+ * concurrent refresh calls with the same token cannot both succeed.
  */
 export async function rotateRefreshToken(
-  q: Queryable,
+  q: Db,
   env: Env,
   refreshToken: string,
   context: { deviceInfo?: string | null; ip?: string | null } = {},
@@ -74,31 +83,50 @@ export async function rotateRefreshToken(
   if (payload.typ !== 'refresh' || !payload.sid || !payload.sub) {
     throw unauthorized('INVALID_REFRESH_TOKEN', 'Jeton de session invalide.');
   }
-  const session = await queryOne<{
-    id: string;
-    user_id: string;
-    refresh_token_hash: string;
-    expires_at: Date;
-    revoked_at: Date | null;
-  }>(q, 'SELECT id, user_id, refresh_token_hash, expires_at, revoked_at FROM sessions WHERE id = $1', [payload.sid]);
-  if (!session || session.revoked_at || new Date(session.expires_at).getTime() < Date.now()) {
-    throw unauthorized('SESSION_REVOKED', 'Session expirée. Reconnecte-toi.');
+  const tokenHash = sha256(refreshToken);
+  try {
+    return await q.tx(async (tx) => {
+      const session = await queryOne<{
+        id: string;
+        user_id: string;
+        refresh_token_hash: string;
+        expires_at: Date;
+        revoked_at: Date | null;
+      }>(tx, 'SELECT id, user_id, refresh_token_hash, expires_at, revoked_at FROM sessions WHERE id = $1 FOR UPDATE', [
+        payload.sid,
+      ]);
+      if (!session || session.revoked_at || new Date(session.expires_at).getTime() < Date.now()) {
+        throw unauthorized('SESSION_REVOKED', 'Session expirée. Reconnecte-toi.');
+      }
+      if (session.refresh_token_hash !== tokenHash) {
+        // A rotated token is replayed: revoke the session family for safety.
+        throw new RefreshReuseError(session.id);
+      }
+      const user = await queryOne<{ id: string; role: UserRole; status: string }>(
+        tx,
+        'SELECT id, role, status FROM users WHERE id = $1',
+        [session.user_id],
+      );
+      if (!user || user.status !== 'ACTIVE') {
+        throw unauthorized('ACCOUNT_INACTIVE', 'Ce compte n’est pas actif.');
+      }
+      const revoked = await tx.query<{ id: string }>(
+        'UPDATE sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL RETURNING id',
+        [session.id],
+      );
+      if (revoked.rows.length === 0) {
+        throw unauthorized('SESSION_REVOKED', 'Session expirée. Reconnecte-toi.');
+      }
+      return createSessionTokens(tx, env, { id: user.id, role: user.role }, context);
+    });
+  } catch (error) {
+    if (error instanceof RefreshReuseError) {
+      // The transaction was rolled back: persist the revocation separately.
+      await q.query('UPDATE sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL', [error.sessionId]);
+      throw unauthorized('REFRESH_TOKEN_REUSED', 'Session invalide. Reconnecte-toi.');
+    }
+    throw error;
   }
-  if (session.refresh_token_hash !== sha256(refreshToken)) {
-    // A rotated token is replayed: revoke the session family for safety.
-    await q.query('UPDATE sessions SET revoked_at = now() WHERE id = $1 AND revoked_at IS NULL', [session.id]);
-    throw unauthorized('REFRESH_TOKEN_REUSED', 'Session invalide. Reconnecte-toi.');
-  }
-  const user = await queryOne<{ id: string; role: UserRole; status: string }>(
-    q,
-    'SELECT id, role, status FROM users WHERE id = $1',
-    [session.user_id],
-  );
-  if (!user || user.status !== 'ACTIVE') {
-    throw unauthorized('ACCOUNT_INACTIVE', 'Ce compte n’est pas actif.');
-  }
-  await q.query('UPDATE sessions SET revoked_at = now() WHERE id = $1', [session.id]);
-  return createSessionTokens(q, env, { id: user.id, role: user.role }, context);
 }
 
 export async function revokeSessionByToken(q: Queryable, env: Env, refreshToken: string): Promise<void> {

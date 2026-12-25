@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Screen, Header } from '@/components/layout';
-import { Card, ErrorBanner, ErrorState, InfoBanner, LoadingState } from '@/components/ui';
+import { ErrorBanner, ErrorState, InfoBanner, ListCard, LoadingState } from '@/components/ui';
 import { useNotificationPreferences, useUpdateNotificationPreferences } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
@@ -28,16 +28,14 @@ export default function NotificationSettingsScreen() {
 
   if (query.isLoading && !query.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Notifications" back />
+      <Screen scroll={false} header={<Header title="Notifications" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (query.isError && !query.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Notifications" back />
+      <Screen scroll={false} header={<Header title="Notifications" back />}>
         <ErrorState message={errorMessage(query.error)} onRetry={() => query.refetch()} />
       </Screen>
     );
@@ -58,13 +56,12 @@ export default function NotificationSettingsScreen() {
   };
 
   return (
-    <Screen>
-      <Header title="Notifications" subtitle="Choisis les alertes que tu reçois" back />
+    <Screen header={<Header title="Notifications" subtitle="Préférences d’alertes" back />}>
       <ErrorBanner message={error} />
       <InfoBanner message="Les confirmations de paiement, de versement et les alertes de sécurité sont toujours envoyées." tone="info" />
-      <Card>
-        {ITEMS.map((item, index) => (
-          <View key={item.key} style={[styles.row, index < ITEMS.length - 1 && styles.rowBorder]}>
+      <ListCard>
+        {ITEMS.map((item) => (
+          <View key={item.key} style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>{item.title}</Text>
               <Text style={styles.subtitle}>{item.subtitle}</Text>
@@ -78,14 +75,19 @@ export default function NotificationSettingsScreen() {
             />
           </View>
         ))}
-      </Card>
+      </ListCard>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+  },
   title: { ...typography.bodyStrong, color: colors.text },
   subtitle: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
 });

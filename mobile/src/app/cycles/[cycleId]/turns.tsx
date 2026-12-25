@@ -2,7 +2,7 @@ import React from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, Header } from '@/components/layout';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, ProgressBar } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingState, ProgressBar, SectionTitle } from '@/components/ui';
 import { useCycle } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
@@ -17,16 +17,14 @@ export default function TurnsScreen() {
 
   if (cycleQuery.isLoading && !cycleQuery.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Tours du cycle" back />
+      <Screen scroll={false} header={<Header title="Tours du cycle" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (cycleQuery.isError && !cycleQuery.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Tours du cycle" back />
+      <Screen scroll={false} header={<Header title="Tours du cycle" back />}>
         <ErrorState message={errorMessage(cycleQuery.error)} onRetry={() => cycleQuery.refetch()} />
       </Screen>
     );
@@ -37,40 +35,57 @@ export default function TurnsScreen() {
   const expectedPot = cycle.amountPerHead * cycle.totalHeads;
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={cycleQuery.isRefetching} onRefresh={() => { void cycleQuery.refetch(); }} />}>
-      <Header title={`Cycle ${cycle.cycleNumber}`} subtitle={`${cycle.totalHeads} tête${cycle.totalHeads > 1 ? 's' : ''} = ${cycle.totalHeads} tour${cycle.totalHeads > 1 ? 's' : ''}`} back />
-      <Card>
+    <Screen
+      header={
+        <Header
+          title={`Cycle ${cycle.cycleNumber}`}
+          subtitle={`${cycle.totalHeads} tête${cycle.totalHeads > 1 ? 's' : ''} = ${cycle.totalHeads} tour${cycle.totalHeads > 1 ? 's' : ''}`}
+          back
+        />
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={cycleQuery.isRefetching}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+          onRefresh={() => {
+            void cycleQuery.refetch();
+          }}
+        />
+      }
+    >
+      <Card variant="hero">
         <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>Conditions du cycle</Text>
-          <Badge display={cycleStatus(cycle.status)} small />
+          <Text style={styles.heroLabel}>Cagnotte prévisionnelle</Text>
+          <Badge display={cycleStatus(cycle.status)} small onDark />
         </View>
-        <Text style={styles.meta}>
-          {formatFcfa(cycle.amountPerHead)} par tête • cagnotte prévisionnelle {formatFcfa(expectedPot)} (hors frais)
-        </Text>
+        <Text style={styles.heroAmount}>{formatFcfa(expectedPot)}</Text>
+        <Text style={styles.heroMeta}>{formatFcfa(cycle.amountPerHead)} par tête (hors frais opérateur)</Text>
         {cycle.progress ? (
-          <View style={{ marginTop: spacing.sm }}>
-            <ProgressBar percent={cycle.progress.percent} />
-            <Text style={[styles.meta, { marginTop: 4 }]}>
+          <View style={{ marginTop: spacing.md }}>
+            <ProgressBar percent={cycle.progress.percent} onDark />
+            <Text style={[styles.heroMeta, { marginTop: 6 }]}>
               {cycle.progress.paidTurns}/{cycle.progress.totalTurns} tours versés
             </Text>
           </View>
         ) : null}
       </Card>
 
-      <Text style={styles.sectionTitle}>Ordre des tours</Text>
+      <SectionTitle>Ordre des tours</SectionTitle>
       {turns.length === 0 ? (
-        <Card>
+        <Card variant="flat">
           <EmptyState icon="list-outline" title="Aucun tour" message="L’ordre des tours n’a pas encore été défini." />
         </Card>
       ) : (
         turns.map((t) => {
           const period = periods.find((p) => p.periodNumber === t.turnNumber);
           const status = turnStatus(t.status);
+          const isCurrent = t.status === 'IN_PROGRESS';
           return (
-            <Card key={t.id}>
+            <Card key={t.id} style={isCurrent ? styles.currentTurnCard : undefined}>
               <View style={styles.rowBetween}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
-                  <View style={styles.turnCircle}>
+                <View style={styles.turnLeft}>
+                  <View style={[styles.turnCircle, t.status === 'PAID' && { backgroundColor: colors.success }]}>
                     <Text style={styles.turnNumber}>{t.turnNumber}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
@@ -81,32 +96,43 @@ export default function TurnsScreen() {
                 <Badge display={status} small />
               </View>
               {period ? (
-                <View style={{ marginTop: spacing.sm }}>
-                  <Text style={styles.meta}>
-                    Collecté : {formatFcfa(period.confirmedTotal)} / {formatFcfa(period.expectedTotal)} • {period.contributorsPaid}/{period.contributorsTotal} membres à jour
+                <View style={styles.periodWrap}>
+                  <Text style={styles.periodText}>
+                    Collecté : {formatFcfa(period.confirmedTotal)} / {formatFcfa(period.expectedTotal)} — {period.contributorsPaid}/{period.contributorsTotal} à jour
                   </Text>
                 </View>
               ) : null}
               {t.status === 'CONTRIBUTIONS_COMPLETE' || t.status === 'PAYOUT_PENDING' ? (
-                <Text style={[styles.meta, { color: colors.warning, marginTop: 4 }]}>
-                  La cagnotte est disponible pour le bénéficiaire depuis son espace « Paiements ».
+                <Text style={styles.payoutHint}>
+                  La cagnotte est disponible pour le bénéficiaire dans son onglet Paiements.
                 </Text>
               ) : null}
             </Card>
           );
         })
       )}
-      <Button title="Retour au groupe" variant="outline" onPress={() => router.back()} />
+      <Button title="Retour au groupe" variant="outline" onPress={() => router.back()} style={{ marginTop: spacing.xs }} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  cardTitle: { ...typography.subheading, color: colors.text },
-  sectionTitle: { ...typography.subheading, color: colors.text, marginTop: spacing.sm, marginBottom: spacing.sm },
-  meta: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
-  turnCircle: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  turnNumber: { color: colors.white, fontWeight: '700' },
+  heroLabel: { ...typography.caption, color: colors.whiteMuted },
+  heroAmount: { ...typography.amountLg, color: colors.white, marginTop: spacing.xs },
+  heroMeta: { ...typography.caption, color: colors.whiteMuted, marginTop: 2 },
+  currentTurnCard: { borderColor: colors.primaryBorder, borderWidth: 1.5 },
+  turnLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
+  turnCircle: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  turnNumber: { color: colors.white, fontWeight: '700', fontSize: 14, fontVariant: ['tabular-nums'] },
   name: { ...typography.bodyStrong, color: colors.text },
+  meta: { ...typography.small, color: colors.textSecondary, marginTop: 1 },
+  periodWrap: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  periodText: { ...typography.caption, ...typography.tabular, color: colors.textSecondary },
+  payoutHint: { ...typography.small, color: colors.warning, marginTop: 6 },
 });

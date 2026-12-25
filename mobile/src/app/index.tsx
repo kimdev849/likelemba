@@ -9,7 +9,7 @@ export default function Index() {
   if (status === 'loading') {
     return (
       <View style={{ flex: 1, justifyContent: 'center' }}>
-        <LoadingState label="Préparation de ton espace…" />
+        <LoadingState label="Chargement…" />
       </View>
     );
   }

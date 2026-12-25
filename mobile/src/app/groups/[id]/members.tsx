@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Screen, Header } from '@/components/layout';
-import { Badge, Button, Card, ErrorBanner, ErrorState, LoadingState } from '@/components/ui';
+import { Badge, Button, Card, ConfirmDialog, ErrorBanner, ErrorState, InfoBanner, LoadingState } from '@/components/ui';
 import { useGroup, useGroupMembers, useTransferOwnership } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
@@ -19,42 +18,34 @@ export default function MembersScreen() {
   const membersQuery = useGroupMembers(groupId);
   const transfer = useTransferOwnership(groupId);
   const [error, setError] = useState<string | null>(null);
+  const [transferTarget, setTransferTarget] = useState<{ userId: string; name: string } | null>(null);
   const isOwner = groupQuery.data?.group.role === 'OWNER';
   const isActiveCycle = groupQuery.data?.cycle?.status === 'ACTIVE';
 
-  const onTransfer = (userId: string, name: string) =>
-    Alert.alert(
-      'Transférer la responsabilité',
-      `Donner le rôle de responsable à ${name} ? Tu deviendras simple membre et ne pourras plus gérer les conditions, les invitations ni les têtes.`,
-      [
-        { text: 'Annuler', style: 'cancel' },
-        {
-          text: 'Transférer',
-          style: 'destructive',
-          onPress: async () => {
-            setError(null);
-            try {
-              await transfer.mutateAsync(userId);
-            } catch (e) {
-              setError(errorMessage(e));
-            }
-          },
-        },
-      ],
-    );
+  const onTransfer = (userId: string, name: string) => setTransferTarget({ userId, name });
+
+  const confirmTransfer = async () => {
+    if (!transferTarget) return;
+    setError(null);
+    try {
+      await transfer.mutateAsync(transferTarget.userId);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setTransferTarget(null);
+    }
+  };
 
   if (membersQuery.isLoading && !membersQuery.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Membres" back />
+      <Screen scroll={false} header={<Header title="Membres" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (membersQuery.isError && !membersQuery.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Membres" back />
+      <Screen scroll={false} header={<Header title="Membres" back />}>
         <ErrorState message={errorMessage(membersQuery.error)} onRetry={() => membersQuery.refetch()} />
       </Screen>
     );
@@ -62,18 +53,26 @@ export default function MembersScreen() {
   const members = membersQuery.data?.members ?? [];
 
   return (
-    <Screen>
-      <Header title="Membres du groupe" subtitle={groupQuery.data?.group.name} back />
+    <Screen header={<Header title="Membres du groupe" subtitle={groupQuery.data?.group.name} back />}>
       <ErrorBanner message={error} />
+      {isOwner && isActiveCycle ? (
+        <InfoBanner
+          message="Le transfert de responsabilité est disponible lorsque aucun cycle n’est en cours."
+          tone="info"
+        />
+      ) : null}
       {members.map((m) => {
         const name = initiatorName(m.firstName, m.lastName);
         const canTransfer = isOwner && m.role !== 'OWNER' && m.userId !== me?.id && !isActiveCycle;
         return (
           <Card key={m.id}>
             <View style={styles.rowBetween}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+              <View style={styles.memberLeft}>
                 <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{(m.firstName?.[0] ?? '?').toUpperCase()}{(m.lastName?.[0] ?? '').toUpperCase()}</Text>
+                  <Text style={styles.avatarText}>
+                    {(m.firstName?.[0] ?? '?').toUpperCase()}
+                    {(m.lastName?.[0] ?? '').toUpperCase()}
+                  </Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>
@@ -91,7 +90,7 @@ export default function MembersScreen() {
             </View>
             {canTransfer ? (
               <Button
-                title="Donner la responsabilité"
+                title="Transférer la responsabilité"
                 variant="outline"
                 size="sm"
                 icon="swap-horizontal-outline"
@@ -103,21 +102,30 @@ export default function MembersScreen() {
           </Card>
         );
       })}
-      {isOwner && isActiveCycle ? (
-        <Text style={styles.hint}>
-          <Ionicons name="information-circle-outline" size={13} color={colors.textSecondary} /> Le transfert de responsabilité est
-          disponible lorsque aucun cycle n’est en cours.
-        </Text>
-      ) : null}
+
+      <ConfirmDialog
+        visible={Boolean(transferTarget)}
+        title="Transférer la responsabilité"
+        message={
+          transferTarget
+            ? `Donner le rôle de responsable à ${transferTarget.name} ? Vous deviendrez membre et ne pourrez plus gérer les conditions ni les invitations.`
+            : ''
+        }
+        confirmLabel="Transférer"
+        destructive
+        loading={transfer.isPending}
+        onCancel={() => setTransferTarget(null)}
+        onConfirm={() => void confirmTransfer()}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
+  memberLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
   name: { ...typography.bodyStrong, color: colors.text },
   meta: { ...typography.small, color: colors.textSecondary, marginTop: 1 },
-  hint: { ...typography.small, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm },
 });

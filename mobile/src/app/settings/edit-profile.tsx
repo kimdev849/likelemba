@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen, Header } from '@/components/layout';
-import { Button, ErrorBanner, TextField } from '@/components/ui';
+import { Button, Card, ErrorBanner, TextField } from '@/components/ui';
 import { useUpdateProfile } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
-import { colors, spacing, typography } from '@/theme';
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -31,17 +29,28 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <Screen scroll={false}>
-      <Header title="Modifier mon profil" back />
-      <View style={{ flex: 1, paddingTop: spacing.md }}>
-        <ErrorBanner message={error} />
+    <Screen
+      header={<Header title="Modifier mon profil" back />}
+      footer={
+        <Button
+          title="Enregistrer"
+          onPress={submit}
+          loading={update.isPending}
+          disabled={!firstName.trim() || !lastName.trim()}
+        />
+      }
+    >
+      <ErrorBanner message={error} />
+      <Card>
         <TextField label="Prénom" value={firstName} onChangeText={setFirstName} autoCapitalize="words" maxLength={60} />
         <TextField label="Nom" value={lastName} onChangeText={setLastName} autoCapitalize="words" maxLength={60} />
-        <TextField label="Téléphone" value={user?.phone ?? ''} editable={false} hint="Utilise « Changer de numéro » pour modifier ton numéro." />
-        <Button title="Enregistrer" onPress={submit} loading={update.isPending} />
-      </View>
+        <TextField
+          label="Téléphone"
+          value={user?.phone ?? ''}
+          editable={false}
+          hint="Utilise « Changer de numéro » dans Profil pour modifier ton numéro."
+        />
+      </Card>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({});

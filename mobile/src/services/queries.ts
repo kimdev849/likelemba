@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   authApi,
   complaintsApi,
@@ -12,6 +12,7 @@ import {
 } from './api';
 import type { Frequency, Operator, PaymentMethod, User } from '@/types/api';
 import { useAuth } from '@/store/auth';
+import { queryClient } from './query-client';
 
 export const queryKeys = {
   home: ['home'] as const,
@@ -46,7 +47,12 @@ export function useHome() {
 
 export function useGroups(filter?: 'active' | 'pending' | 'completed') {
   const ready = useSessionReady();
-  return useQuery({ queryKey: queryKeys.groups(filter), queryFn: () => groupsApi.list(filter), enabled: ready });
+  return useQuery({
+    queryKey: queryKeys.groups(filter),
+    queryFn: () => groupsApi.list(filter),
+    enabled: ready,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useGroup(groupId: string | undefined) {
@@ -406,6 +412,7 @@ export function useTransactions(filter: 'all' | 'contributions' | 'payouts' | 'p
     queryKey: queryKeys.transactions(filter),
     queryFn: () => paymentsApi.list(filter),
     enabled: ready,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -477,6 +484,22 @@ export function useInvitationPreview(code: string | undefined) {
     queryKey: queryKeys.invitationPreview(code ?? ''),
     queryFn: () => groupsApi.previewInvitation(code as string),
     enabled: Boolean(code) && ready,
+  });
+}
+
+/**
+ * Load the main tab data once after sign-in. Calls made while a prefetch is
+ * pending are deduplicated by React Query, so no request is sent twice.
+ */
+export function prefetchMainTabs() {
+  void queryClient.prefetchQuery({ queryKey: queryKeys.home, queryFn: () => homeApi.get() });
+  void queryClient.prefetchQuery({
+    queryKey: queryKeys.groups(undefined),
+    queryFn: () => groupsApi.list(undefined),
+  });
+  void queryClient.prefetchQuery({
+    queryKey: queryKeys.transactions('all'),
+    queryFn: () => paymentsApi.list('all'),
   });
 }
 

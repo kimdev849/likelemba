@@ -3,97 +3,104 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/layout';
-import { Badge, Card, EmptyState, ErrorState, LoadingState } from '@/components/ui';
+import { Badge, Card, Chip, EmptyState, ErrorState, ListCard, ListSkeleton } from '@/components/ui';
 import { useTransactions } from '@/services/queries';
 import { errorMessage } from '@/services/http';
+import { useT } from '@/i18n';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDateTime, formatFcfa } from '@/utils/format';
 import { paymentStatus, payoutStatus } from '@/utils/status';
 
 type Filter = 'all' | 'contributions' | 'payouts' | 'pending' | 'failed';
-const FILTERS: Array<{ value: Filter; label: string }> = [
-  { value: 'all', label: 'Tout' },
-  { value: 'contributions', label: 'Cotisations' },
-  { value: 'payouts', label: 'Versements' },
-  { value: 'pending', label: 'En attente' },
-  { value: 'failed', label: 'Échoués' },
-];
 
 export default function PaymentsScreen() {
   const router = useRouter();
+  const t = useT();
   const [filter, setFilter] = useState<Filter>('all');
   const tx = useTransactions(filter);
   const items = tx.data?.transactions ?? [];
 
-  return (
-    <Screen refreshControl={<RefreshControl refreshing={tx.isRefetching} onRefresh={() => { void tx.refetch(); }} />}>
-      <Text style={styles.title}>Mes paiements</Text>
-      <Text style={[styles.sub, { marginBottom: spacing.md }]}>
-        Historique de tes cotisations et de tes versements. Un paiement en attente n’est jamais compté comme réussi.
-      </Text>
+  const filters: Array<{ value: Filter; label: string }> = [
+    { value: 'all', label: t('filterEverything') },
+    { value: 'contributions', label: t('filterContributions') },
+    { value: 'payouts', label: t('filterPayouts') },
+    { value: 'pending', label: t('filterPending') },
+    { value: 'failed', label: t('filterFailed') },
+  ];
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: spacing.md }}>
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          {FILTERS.map((f) => {
-            const active = filter === f.value;
-            return (
-              <Pressable key={f.value} onPress={() => setFilter(f.value)} style={[styles.chip, active && styles.chipActive]}>
-                <Text style={[styles.chipText, active && { color: colors.white }]}>{f.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+  return (
+    <Screen
+      inTab
+      refreshControl={
+        <RefreshControl
+          refreshing={tx.isRefetching}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+          onRefresh={() => {
+            void tx.refetch();
+          }}
+        />
+      }
+    >
+      <Text style={styles.title}>{t('paymentsTitle')}</Text>
+      <Text style={styles.sub}>{t('paymentsSubtitle')}</Text>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterRow}>
+        {filters.map((f) => (
+          <Chip key={f.value} label={f.label} active={filter === f.value} onPress={() => setFilter(f.value)} />
+        ))}
       </ScrollView>
 
       {tx.isLoading && !tx.data ? (
-        <LoadingState />
+        <ListSkeleton count={4} />
       ) : tx.isError && !tx.data ? (
         <ErrorState message={errorMessage(tx.error)} onRetry={() => tx.refetch()} />
       ) : items.length === 0 ? (
-        <Card>
-          <EmptyState icon="receipt-outline" title="Aucune opération" message="Tes paiements et versements apparaîtront ici." />
+        <Card variant="flat">
+          <EmptyState
+            icon="receipt-outline"
+            title={t('noOperationTitle')}
+            message={t('noOperationMessage')}
+          />
         </Card>
       ) : (
-        items.map((t) => {
-          const isPayout = t.type === 'PAYOUT';
-          const display = isPayout ? payoutStatus(t.status) : paymentStatus(t.status);
-          return (
-            <Pressable
-              key={`${t.type}-${t.id}`}
-              onPress={() => router.push(isPayout ? `/payouts/${t.id}` : `/payments/${t.id}`)}
-            >
-              <Card>
-                <View style={styles.rowBetween}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
-                    <View style={[styles.iconWrap, { backgroundColor: isPayout ? colors.successLight : colors.primaryLight }]}>
-                      <Ionicons
-                        name={isPayout ? 'arrow-down-outline' : 'arrow-up-outline'}
-                        size={16}
-                        color={isPayout ? colors.success : colors.primary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.cardTitle} numberOfLines={1}>
-                        {isPayout ? 'Cagnotte reçue' : 'Cotisation'} • {t.groupName ?? 'Groupe'}
-                      </Text>
-                      <Text style={styles.meta}>
-                        {formatDateTime(t.createdAt)}
-                        {isPayout && t.turnNumber ? ` • tour ${t.turnNumber}` : ''}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    <Text style={[styles.amount, isPayout && { color: colors.success }]}>
-                      {isPayout ? '+' : '−'}
-                      {formatFcfa(t.amount)}
-                    </Text>
+        <ListCard>
+          {items.map((item) => {
+            const isPayout = item.type === 'PAYOUT';
+            const display = isPayout ? payoutStatus(item.status) : paymentStatus(item.status);
+            return (
+              <Pressable
+                key={`${item.type}-${item.id}`}
+                onPress={() => router.push(isPayout ? `/payouts/${item.id}` : `/payments/${item.id}`)}
+                style={({ pressed }) => [styles.txRow, pressed && { backgroundColor: colors.surfaceSubtle }]}
+              >
+                <View style={[styles.iconWrap, { backgroundColor: isPayout ? colors.successLight : colors.surfaceSubtle }]}>
+                  <Ionicons
+                    name={isPayout ? 'arrow-down' : 'arrow-up'}
+                    size={16}
+                    color={isPayout ? colors.success : colors.textSecondary}
+                  />
+                </View>
+                <View style={styles.txInfo}>
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {isPayout ? t('payout') : t('contribution')} — {item.groupName ?? t('groupFallback')}
+                  </Text>
+                  <Text style={styles.meta} numberOfLines={1}>
+                    {formatDateTime(item.createdAt)}
+                    {isPayout && item.turnNumber ? t('turnSuffix', { turn: item.turnNumber }) : ''}
+                  </Text>
+                  <View style={{ marginTop: 4 }}>
                     <Badge display={display} small />
                   </View>
                 </View>
-              </Card>
-            </Pressable>
-          );
-        })
+                <Text style={[styles.amount, isPayout && { color: colors.success }]}>
+                  {isPayout ? '+' : '−'}
+                  {formatFcfa(item.amount)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ListCard>
       )}
     </Screen>
   );
@@ -101,13 +108,19 @@ export default function PaymentsScreen() {
 
 const styles = StyleSheet.create({
   title: { ...typography.title, color: colors.text },
-  sub: { ...typography.caption, color: colors.textSecondary },
-  chip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { ...typography.captionStrong, color: colors.textSecondary },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  iconWrap: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  sub: { ...typography.caption, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
+  filterScroll: { marginBottom: spacing.md, flexGrow: 0 },
+  filterRow: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.md },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 14,
+  },
+  iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  txInfo: { flex: 1 },
   cardTitle: { ...typography.bodyStrong, color: colors.text },
-  meta: { ...typography.small, color: colors.textSecondary, marginTop: 2 },
-  amount: { ...typography.bodyStrong, color: colors.text },
+  meta: { ...typography.small, color: colors.textSecondary, marginTop: 1 },
+  amount: { ...typography.bodyStrong, ...typography.tabular, color: colors.text },
 });

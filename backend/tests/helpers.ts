@@ -39,19 +39,25 @@ export type TestUser = {
   firstName: string;
 };
 
+export const TEST_PASSWORD = 'TestPass123!';
+
 export async function signup(ctx: TestContext, phone: string, firstName: string, lastName = 'Test'): Promise<TestUser> {
-  const send = await ctx.api.post('/api/v1/auth/send-otp').send({ phone });
+  const send = await ctx.api
+    .post('/api/v1/auth/send-otp')
+    .send({ phone, intent: 'SIGNUP', password: TEST_PASSWORD });
   if (send.status !== 200) throw new Error(`send-otp failed: ${send.status} ${JSON.stringify(send.body)}`);
   const code = send.body.data.devCode as string;
-  const verify = await ctx.api.post('/api/v1/auth/verify-otp').send({ phone, code });
+  const verify = await ctx.api.post('/api/v1/auth/verify-otp').send({
+    phone,
+    code,
+    intent: 'SIGNUP',
+    firstName,
+    lastName,
+    password: TEST_PASSWORD,
+  });
   if (verify.status !== 200) throw new Error(`verify-otp failed: ${verify.status} ${JSON.stringify(verify.body)}`);
   const token = verify.body.data.accessToken as string;
   const refreshToken = verify.body.data.refreshToken as string;
-  const patched = await ctx.api
-    .patch('/api/v1/users/me')
-    .set('Authorization', bearer(token))
-    .send({ firstName, lastName });
-  if (patched.status !== 200) throw new Error(`patch me failed: ${patched.status} ${JSON.stringify(patched.body)}`);
   return { token, refreshToken, id: verify.body.data.user.id, phone: verify.body.data.user.phone, firstName };
 }
 

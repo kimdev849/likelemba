@@ -14,12 +14,13 @@
     "android": {
       "package": "com.likelemba.plus",
       "adaptiveIcon": {
-        "backgroundColor": "#0B6E4F",
+        "backgroundColor": "#075C38",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -31,7 +32,7 @@
       [
         "expo-notifications",
         {
-          "color": "#0B6E4F"
+          "color": "#075C38"
         }
       ],
       [

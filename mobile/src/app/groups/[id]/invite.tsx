@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Screen, Header } from '@/components/layout';
-import { Badge, Button, Card, EmptyState, ErrorBanner, ErrorState, InfoBanner, LoadingState, SectionTitle } from '@/components/ui';
+import { Badge, Button, Card, Chip, ConfirmDialog, EmptyState, ErrorBanner, ErrorState, InfoBanner, LoadingState, SectionTitle } from '@/components/ui';
 import { useGroup, useInvitations, useInvite, useRevokeInvitation } from '@/services/queries';
 import { errorMessage } from '@/services/http';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 import { formatDate } from '@/utils/format';
 import { invitationStatus } from '@/utils/status';
 
@@ -20,6 +20,7 @@ export default function InviteScreen() {
   const [hours, setHours] = useState(168);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [toRevoke, setToRevoke] = useState<{ id: string; code: string } | null>(null);
 
   const createInvite = async () => {
     setError(null);
@@ -38,39 +39,34 @@ export default function InviteScreen() {
         message: `Rejoins le groupe « ${groupQuery.data?.group.name ?? ''} » sur LIKELEMBA+ avec le code ${code} : ${shareUrl}`,
       });
     } catch {
-      // user cancelled or sharing unavailable
+      // cancelled or unavailable
     }
   };
 
-  const onRevoke = (invitationId: string, code: string) =>
-    Alert.alert('Révoquer l’invitation', `Le code ${code} ne sera plus utilisable. Continuer ?`, [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Révoquer',
-        style: 'destructive',
-        onPress: async () => {
-          setError(null);
-          try {
-            await revoke.mutateAsync(invitationId);
-          } catch (e) {
-            setError(errorMessage(e));
-          }
-        },
-      },
-    ]);
+  const onRevoke = (invitationId: string, code: string) => setToRevoke({ id: invitationId, code });
+
+  const confirmRevoke = async () => {
+    if (!toRevoke) return;
+    setError(null);
+    try {
+      await revoke.mutateAsync(toRevoke.id);
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setToRevoke(null);
+    }
+  };
 
   if (invitations.isLoading && !invitations.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Invitations" back />
+      <Screen scroll={false} header={<Header title="Invitations" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (invitations.isError && !invitations.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Invitations" back />
+      <Screen scroll={false} header={<Header title="Invitations" back />}>
         <ErrorState message={errorMessage(invitations.error)} onRetry={() => invitations.refetch()} />
       </Screen>
     );
@@ -79,8 +75,7 @@ export default function InviteScreen() {
   const list = invitations.data?.invitations ?? [];
 
   return (
-    <Screen>
-      <Header title="Inviter des membres" subtitle={groupQuery.data?.group.name} back />
+    <Screen header={<Header title="Inviter des membres" subtitle={groupQuery.data?.group.name} back />}>
       <ErrorBanner message={error} />
       {info ? <InfoBanner message={info} tone="success" /> : null}
 
@@ -89,9 +84,7 @@ export default function InviteScreen() {
         <Text style={styles.label}>Nombre d’utilisations</Text>
         <View style={styles.rowWrap}>
           {[1, 2, 5, 10].map((n) => (
-            <Pressable key={n} onPress={() => setMaxUses(n)} style={[styles.chip, maxUses === n && styles.chipActive]}>
-              <Text style={[styles.chipText, maxUses === n && { color: colors.white }]}>{n}</Text>
-            </Pressable>
+            <Chip key={n} label={String(n)} active={maxUses === n} onPress={() => setMaxUses(n)} />
           ))}
         </View>
         <Text style={styles.label}>Validité</Text>
@@ -102,9 +95,7 @@ export default function InviteScreen() {
             { h: 168, label: '7 jours' },
             { h: 720, label: '30 jours' },
           ].map((o) => (
-            <Pressable key={o.h} onPress={() => setHours(o.h)} style={[styles.chip, hours === o.h && styles.chipActive]}>
-              <Text style={[styles.chipText, hours === o.h && { color: colors.white }]}>{o.label}</Text>
-            </Pressable>
+            <Chip key={o.h} label={o.label} active={hours === o.h} onPress={() => setHours(o.h)} />
           ))}
         </View>
         <Button title="Créer l’invitation" icon="add" onPress={createInvite} loading={invite.isPending} style={{ marginTop: spacing.md }} />
@@ -112,7 +103,7 @@ export default function InviteScreen() {
 
       <SectionTitle>Invitations existantes</SectionTitle>
       {list.length === 0 ? (
-        <Card>
+        <Card variant="flat">
           <EmptyState icon="mail-outline" title="Aucune invitation" message="Crée une invitation pour ajouter des membres au groupe." />
         </Card>
       ) : (
@@ -125,10 +116,10 @@ export default function InviteScreen() {
                 <Badge display={display} small />
               </View>
               <Text style={styles.meta}>
-                Utilisée {inv.uses}/{inv.maxUses} fois • expire le {formatDate(inv.expiresAt)}
+                Utilisée {inv.uses}/{inv.maxUses} fois — expire le {formatDate(inv.expiresAt)}
               </Text>
               {inv.status === 'PENDING' ? (
-                <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
+                <View style={styles.actionsRow}>
                   <Button title="Partager" size="sm" variant="secondary" icon="share-social-outline" onPress={() => share(inv.code, inv.shareUrl)} style={{ flex: 1 }} />
                   <Button title="Révoquer" size="sm" variant="danger" onPress={() => onRevoke(inv.id, inv.code)} style={{ flex: 1 }} />
                 </View>
@@ -137,18 +128,27 @@ export default function InviteScreen() {
           );
         })
       )}
+
+      <ConfirmDialog
+        visible={Boolean(toRevoke)}
+        title="Révoquer l’invitation"
+        message={toRevoke ? `Le code ${toRevoke.code} ne sera plus utilisable. Continuer ?` : ''}
+        confirmLabel="Révoquer"
+        destructive
+        loading={revoke.isPending}
+        onCancel={() => setToRevoke(null)}
+        onConfirm={() => void confirmRevoke()}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   cardTitle: { ...typography.subheading, color: colors.text, marginBottom: spacing.sm },
-  label: { ...typography.label, color: colors.text, marginBottom: 6, marginTop: spacing.xs },
+  label: { ...typography.label, color: colors.text, marginBottom: 6, marginTop: spacing.sm },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { ...typography.captionStrong, color: colors.textSecondary },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  code: { ...typography.heading, color: colors.primaryDark, letterSpacing: 2 },
+  code: { ...typography.heading, color: colors.primaryDark, letterSpacing: 2, fontVariant: ['tabular-nums'] },
   meta: { ...typography.caption, color: colors.textSecondary, marginTop: 4 },
+  actionsRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
 });

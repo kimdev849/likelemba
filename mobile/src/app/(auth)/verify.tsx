@@ -1,17 +1,21 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, Header } from '@/components/layout';
-import { Button, ErrorBanner, InfoBanner } from '@/components/ui';
+import { Button, Card, ErrorBanner, InfoBanner } from '@/components/ui';
 import { authApi } from '@/services/api';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, shadow, spacing, typography } from '@/theme';
+
+const OTP_LENGTH = 6;
 
 export default function VerifyScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ phone: string; devCode?: string }>();
   const phone = String(params.phone ?? '');
+  const pendingSignup = useAuth((s) => s.pendingSignup);
+  const setPendingSignup = useAuth((s) => s.setPendingSignup);
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState(params.devCode ? String(params.devCode) : '');
   const [loading, setLoading] = useState(false);
@@ -21,12 +25,13 @@ export default function VerifyScreen() {
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const applySession = useAuth((s) => s.applySession);
 
-  useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 300);
-    return () => clearTimeout(timer);
-  }, []);
+  // The signup form data lives in memory: go back to the form if it is missing.
+  if (!phone || !pendingSignup || pendingSignup.phone !== phone) {
+    return <Redirect href="/(auth)/phone" />;
+  }
 
   const submit = async (value?: string) => {
+    if (loading || !pendingSignup) return;
     const finalCode = (value ?? code).trim();
     if (!/^\d{6}$/.test(finalCode)) {
       setError('Le code doit contenir 6 chiffres.');
@@ -35,10 +40,15 @@ export default function VerifyScreen() {
     setError(null);
     setLoading(true);
     try {
-      const res = await authApi.verifyOtp(phone, finalCode);
+      const res = await authApi.verifyOtp(phone, finalCode, {
+        intent: 'SIGNUP',
+        firstName: pendingSignup.firstName,
+        lastName: pendingSignup.lastName,
+        password: pendingSignup.password,
+      });
       await applySession({ user: res.user, accessToken: res.accessToken, refreshToken: res.refreshToken });
-      if (res.needsProfile) router.replace('/(auth)/profile-setup');
-      else router.replace('/(tabs)/home');
+      setPendingSignup(null);
+      router.replace(res.needsProfile ? '/(auth)/profile-setup' : '/(tabs)/home');
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -47,13 +57,16 @@ export default function VerifyScreen() {
   };
 
   const resend = async () => {
+    if (resending || !pendingSignup) return;
     setResending(true);
     setError(null);
     setInfo(null);
     try {
-      const res = await authApi.sendOtp(phone);
+      const res = await authApi.sendOtp(phone, 'SIGNUP', pendingSignup.password);
       if (res.devCode) setDevCode(res.devCode);
       setInfo('Un nouveau code a été envoyé.');
+      setCode('');
+      inputRef.current?.focus();
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -62,60 +75,130 @@ export default function VerifyScreen() {
   };
 
   return (
-    <Screen scroll={false}>
-      <Header title="Vérification" back />
-      <View style={styles.body}>
+    <Screen header={<Header title="Vérification" back />}>
+      <Card style={styles.card}>
+        <Text style={styles.title}>Bienvenue !</Text>
         <Text style={styles.help}>
-          Entre le code à 6 chiffres envoyé au <Text style={{ fontWeight: '700' }}>{phone}</Text>.
+          Code de vérification pour <Text style={styles.phone}>{phone}</Text>
         </Text>
+
         <ErrorBanner message={error} />
         {info ? <InfoBanner message={info} tone="success" /> : null}
-        {devCode ? <InfoBanner message={`Mode développement : code de test ${devCode}`} tone="info" /> : null}
-        <TextInput
-          ref={inputRef}
-          value={code}
-          onChangeText={(v) => {
-            const digits = v.replace(/\D/g, '').slice(0, 6);
-            setCode(digits);
-            if (digits.length === 6) void submit(digits);
-          }}
-          keyboardType="number-pad"
-          textContentType="oneTimeCode"
-          autoComplete="one-time-code"
-          maxLength={6}
-          style={styles.otp}
-          placeholder="••••••"
-          placeholderTextColor={colors.textMuted}
-          editable={!loading}
-        />
-        <Button title="Vérifier" onPress={() => submit()} loading={loading} disabled={code.length !== 6} />
+        {devCode ? <InfoBanner message={`Mode démo — Votre code est : ${devCode}`} tone="info" /> : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Saisir le code de vérification"
+          onPress={() => inputRef.current?.focus()}
+          style={styles.otpRow}
+        >
+          {Array.from({ length: OTP_LENGTH }).map((_, index) => {
+            const char = code[index] ?? '';
+            return (
+              <View
+                key={index}
+                style={[
+                  styles.otpSlot,
+                  char ? styles.otpSlotFilled : null,
+                  error ? styles.otpSlotError : null,
+                ]}
+              >
+                <Text style={styles.otpDigit}>{char}</Text>
+              </View>
+            );
+          })}
+          <TextInput
+            ref={inputRef}
+            value={code}
+            onChangeText={(v) => {
+              const digits = v.replace(/\D/g, '').slice(0, OTP_LENGTH);
+              setCode(digits);
+              if (error) setError(null);
+              if (digits.length === OTP_LENGTH) void submit(digits);
+            }}
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete="one-time-code"
+            maxLength={OTP_LENGTH}
+            editable={!loading}
+            caretHidden
+            style={styles.hiddenInput}
+          />
+        </Pressable>
+
         <Button
-          title="Renvoyer le code"
-          variant="ghost"
-          onPress={resend}
-          loading={resending}
-          style={{ marginTop: spacing.sm }}
+          title="Valider mon inscription"
+          onPress={() => void submit()}
+          loading={loading}
+          disabled={code.length !== OTP_LENGTH}
         />
-        <Button title="Changer de numéro" variant="ghost" onPress={() => router.back()} />
-      </View>
+
+        <View style={styles.secondaryActions}>
+          <Button
+            title="Renvoyer le code"
+            variant="ghost"
+            size="sm"
+            onPress={() => void resend()}
+            loading={resending}
+          />
+          <Button
+            title="Modifier"
+            variant="ghost"
+            size="sm"
+            onPress={() => router.back()}
+          />
+        </View>
+      </Card>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  body: { flex: 1, paddingTop: spacing.lg },
+  card: { padding: spacing.xl, marginTop: spacing.md, borderRadius: radius.xl, backgroundColor: colors.surface, ...shadow.card },
+  title: { ...typography.heading, color: colors.text, marginBottom: spacing.xs },
   help: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.lg },
-  otp: {
-    backgroundColor: colors.surface,
+  phone: { fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
+  otpRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  otpSlot: {
+    flex: 1,
+    height: 56,
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius.md,
-    height: 60,
-    textAlign: 'center',
-    fontSize: 28,
-    letterSpacing: 10,
-    fontWeight: '700',
-    color: colors.text,
-    marginBottom: spacing.lg,
+    backgroundColor: colors.surfaceSubtle,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: spacing.xs,
+  },
+  otpSlotFilled: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  otpSlotError: {
+    borderColor: colors.danger,
+  },
+  otpDigit: {
+    ...typography.amount,
+    color: colors.white,
+    fontSize: 24,
+  },
+  hiddenInput: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    opacity: 0.01,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as Record<string, unknown>) : null),
+  },
+  secondaryActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
   },
 });

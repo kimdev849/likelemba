@@ -24,9 +24,8 @@ export default function InvitationScreen() {
 
   if (authStatus !== 'authenticated') {
     return (
-      <Screen scroll={false}>
-        <Header title="Invitation" back />
-        <Card style={{ marginTop: spacing.xl }}>
+      <Screen scroll={false} header={<Header title="Invitation" back />}>
+        <Card style={{ marginTop: spacing.lg }}>
           <Text style={styles.title}>Connecte-toi pour rejoindre le groupe</Text>
           <Text style={styles.muted}>Utilise le même numéro de téléphone que celui invité, puis reviens sur ce lien.</Text>
           <Button title="Se connecter" onPress={() => router.replace('/(auth)/phone')} style={{ marginTop: spacing.md }} />
@@ -37,16 +36,14 @@ export default function InvitationScreen() {
 
   if (preview.isLoading && !preview.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Invitation" back />
+      <Screen scroll={false} header={<Header title="Invitation" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (preview.isError || !preview.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Invitation" back />
+      <Screen scroll={false} header={<Header title="Invitation" back />}>
         <ErrorState message={errorMessage(preview.error)} onRetry={() => preview.refetch()} />
       </Screen>
     );
@@ -77,18 +74,17 @@ export default function InvitationScreen() {
   };
 
   return (
-    <Screen>
-      <Header title="Invitation" subtitle={`Code ${inv.code}`} back />
+    <Screen header={<Header title="Invitation" subtitle={`Code ${inv.code}`} back />}>
       <ErrorBanner message={error} />
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View style={styles.groupHead}>
           <View style={styles.iconWrap}>
-            <Ionicons name="people" size={22} color={colors.primary} />
+            <Ionicons name="people" size={20} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{inv.group.name}</Text>
             <Text style={styles.muted}>
-              Invité par {inv.group.ownerFirstName ?? 'le responsable'} • {inv.group.membersCount} membre{inv.group.membersCount > 1 ? 's' : ''}
+              Invité par {inv.group.ownerFirstName ?? 'le responsable'} — {inv.group.membersCount} membre{inv.group.membersCount > 1 ? 's' : ''}
             </Text>
           </View>
         </View>
@@ -98,10 +94,10 @@ export default function InvitationScreen() {
       {inv.conditions ? (
         <Card>
           <Text style={styles.cardTitle}>Conditions du cycle</Text>
-          <KeyValue label="Montant par tête" value={formatFcfa(inv.conditions.amountPerHead)} strong />
+          <KeyValue label="Montant par tête" value={formatFcfa(inv.conditions.amountPerHead)} strong tabular />
           <KeyValue label="Fréquence" value={frequencyLabel(inv.conditions.frequency)} />
           <KeyValue label="Date de début" value={formatDate(inv.conditions.startDate)} />
-          <KeyValue label="Têtes actuelles" value={String(inv.conditions.totalHeads)} />
+          <KeyValue label="Têtes actuelles" value={String(inv.conditions.totalHeads)} tabular />
           {inv.conditions.lateRule ? <KeyValue label="Règle de retard" value={inv.conditions.lateRule} /> : null}
         </Card>
       ) : null}
@@ -111,7 +107,7 @@ export default function InvitationScreen() {
           <Text style={styles.cardTitle}>Membres</Text>
           {inv.members.map((m, index) => (
             <Text key={index} style={styles.muted}>
-              {m.firstName ?? 'Membre'} • {m.heads} tête{m.heads > 1 ? 's' : ''}
+              {m.firstName ?? 'Membre'} — {m.heads} tête{m.heads > 1 ? 's' : ''}
             </Text>
           ))}
         </Card>
@@ -141,24 +137,34 @@ export default function InvitationScreen() {
         />
       ) : (
         <Card>
-          <Text style={styles.cardTitle}>Combien de têtes veux-tu ?</Text>
-          <Text style={styles.muted}>Une tête = une cotisation par échéance = un tour pour recevoir la cagnotte.</Text>
+          <Text style={styles.cardTitle}>Nombre de têtes</Text>
+          <Text style={styles.muted}>Une tête correspond à une cotisation par échéance et à un tour pour recevoir la cagnotte.</Text>
           <View style={styles.stepperRow}>
-            <Pressable onPress={() => setHeadCount((n) => Math.max(1, n - 1))} style={styles.stepBtn}>
-              <Text style={styles.stepText}>−</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retirer une tête"
+              onPress={() => setHeadCount((n) => Math.max(1, n - 1))}
+              style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.75 }]}
+            >
+              <Ionicons name="remove" size={22} color={colors.primaryDark} />
             </Pressable>
             <Text style={styles.headCount}>{headCount}</Text>
-            <Pressable onPress={() => setHeadCount((n) => Math.min(10, n + 1))} style={styles.stepBtn}>
-              <Text style={styles.stepText}>+</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ajouter une tête"
+              onPress={() => setHeadCount((n) => Math.min(10, n + 1))}
+              style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.75 }]}
+            >
+              <Ionicons name="add" size={22} color={colors.primaryDark} />
             </Pressable>
           </View>
           {inv.conditions ? (
-            <Text style={styles.muted}>
+            <Text style={styles.estimate}>
               Cotisation par échéance : {formatFcfa(inv.conditions.amountPerHead * headCount)}
             </Text>
           ) : null}
           <Button title="Rejoindre le groupe" onPress={onAccept} loading={accept.isPending} style={{ marginTop: spacing.md }} />
-          <Button title="Refuser l’invitation" variant="ghost" onPress={onDecline} loading={declining} style={{ marginTop: spacing.sm }} />
+          <Button title="Refuser l’invitation" variant="ghost" onPress={onDecline} loading={declining} style={{ marginTop: spacing.xs }} />
         </Card>
       )}
     </Screen>
@@ -166,12 +172,13 @@ export default function InvitationScreen() {
 }
 
 const styles = StyleSheet.create({
-  iconWrap: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  groupHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  iconWrap: { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
   title: { ...typography.subheading, color: colors.text },
   cardTitle: { ...typography.subheading, color: colors.text, marginBottom: spacing.xs },
   muted: { ...typography.caption, color: colors.textSecondary, marginTop: 2 },
   stepperRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xl, marginVertical: spacing.lg },
-  stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontSize: 24, fontWeight: '700', color: colors.primaryDark },
-  headCount: { ...typography.title, color: colors.text, minWidth: 40, textAlign: 'center' },
+  stepBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.primaryLight, borderWidth: 1, borderColor: colors.primaryBorder, alignItems: 'center', justifyContent: 'center' },
+  headCount: { ...typography.display, ...typography.tabular, color: colors.text, minWidth: 44, textAlign: 'center' },
+  estimate: { ...typography.captionStrong, ...typography.tabular, color: colors.primaryDark, textAlign: 'center' },
 });

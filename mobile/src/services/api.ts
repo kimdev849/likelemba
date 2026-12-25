@@ -43,15 +43,28 @@ export type VerifyOtpResult = {
   needsProfile: boolean;
 };
 
+export type AuthIntent = 'LOGIN' | 'SIGNUP';
+
+export type SignupVerifyPayload = {
+  intent: 'SIGNUP';
+  firstName: string;
+  lastName: string;
+  password: string;
+};
+
 export const authApi = {
-  sendOtp: (phone: string) =>
+  // Signup only: sends (or simulates) the OTP code.
+  sendOtp: (phone: string, intent: 'SIGNUP', password: string) =>
     call<{ phone: string; expiresInSeconds: number; message: string; devCode?: string }>('/auth/send-otp', {
       method: 'POST',
-      body: { phone },
+      body: { phone, intent, password },
       auth: false,
     }),
-  verifyOtp: (phone: string, code: string) =>
-    call<VerifyOtpResult>('/auth/verify-otp', { method: 'POST', body: { phone, code }, auth: false }),
+  verifyOtp: (phone: string, code: string, payload: SignupVerifyPayload) =>
+    call<VerifyOtpResult>('/auth/verify-otp', { method: 'POST', body: { phone, code, ...payload }, auth: false }),
+  // Login without SMS: phone + password.
+  login: (phone: string, password: string) =>
+    call<VerifyOtpResult>('/auth/login', { method: 'POST', body: { phone, password }, auth: false }),
   refresh: (refreshToken: string) =>
     call<{ accessToken: string; refreshToken: string }>('/auth/refresh', {
       method: 'POST',

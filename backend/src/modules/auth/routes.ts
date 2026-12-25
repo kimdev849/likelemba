@@ -6,53 +6,86 @@ import { getAuthUser } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import type { RateLimiters } from '../../middleware/rate-limit';
 import { writeAudit } from '../../shared/events';
-import { conflict, forbidden, notFound } from '../../shared/errors';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '../../shared/errors';
 import { asyncHandler, send } from '../../shared/http';
 import { newId } from '../../shared/ids';
 import { normalizePhone } from '../../shared/phone';
 import { issueOtp, verifyOtp } from './otp';
+import { hashPassword, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, verifyPassword } from './password';
 import { createSessionTokens, revokeAllSessions, revokeSessionByToken, rotateRefreshToken } from './tokens';
 import { ensureNotificationPreferences, findUserById, serializeUser, type UserRow } from '../users/serialize';
 
 const phoneSchema = z.object({
   phone: z.string().min(6).max(25),
   countryCode: z.string().length(2).optional(),
-  // Optional for backward compatibility: SIGNUP refuses existing accounts, LOGIN refuses unknown numbers.
-  intent: z.enum(['SIGNUP', 'LOGIN']).optional(),
 });
 
-const sendOtpSchema = phoneSchema;
+const passwordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Le mot de passe doit contenir au moins ${PASSWORD_MIN_LENGTH} caractères.`)
+  .max(PASSWORD_MAX_LENGTH, 'Le mot de passe est trop long.');
+
+const profileNameSchema = z.string().trim().min(1, 'Ce champ est obligatoire.').max(60);
+
+// OTP is only used to create an account (signup). Login uses phone + password.
+const sendOtpSchema = phoneSchema
+  .extend({
+    intent: z.enum(['SIGNUP', 'LOGIN']).optional(),
+    password: passwordSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.intent === 'SIGNUP' && !value.password) {
+      ctx.addIssue({ code: 'custom', path: ['password'], message: 'Le mot de passe est requis.' });
+    }
+  });
 
 const verifyOtpSchema = phoneSchema.extend({
   code: z.string().regex(/^\d{6}$/, 'Le code doit contenir 6 chiffres.'),
   deviceInfo: z.string().max(200).optional(),
+  intent: z.enum(['SIGNUP', 'LOGIN']).optional(),
+  firstName: profileNameSchema.optional(),
+  lastName: profileNameSchema.optional(),
+  password: passwordSchema.optional(),
 });
+
+const loginSchema = phoneSchema.extend({
+  password: z.string().min(1, 'Le mot de passe est requis.').max(200),
+});
+
+const LOGIN_WITH_PASSWORD_MESSAGE =
+  'La connexion se fait avec votre numéro et votre mot de passe, sans code SMS.';
 
 export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, limiters: RateLimiters): Router {
   const { db, env } = deps;
   const router = Router();
 
+  // --- Signup: phone + OTP (SMS simulated in test mode) ---
   router.post(
     '/send-otp',
     limiters.otpSend,
     validate({ body: sendOtpSchema }),
     asyncHandler(async (req, res) => {
       const { phone, countryCode, intent } = req.body;
-      const normalized = normalizePhone(phone, countryCode || 'CG');
-      const existing = await db
-        .query<{ id: string }>('SELECT id FROM users WHERE phone = $1', [normalized])
-        .then((r) => r.rows[0]);
-      if (intent === 'SIGNUP' && existing) {
-        throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
+      if (intent === 'LOGIN') {
+        throw badRequest('LOGIN_WITH_PASSWORD', LOGIN_WITH_PASSWORD_MESSAGE);
       }
-      if (intent === 'LOGIN' && !existing) {
-        throw notFound('ACCOUNT_NOT_FOUND', 'Aucun compte avec ce numéro. Inscrivez-vous.');
+      const normalized = normalizePhone(phone, countryCode || 'CG');
+      if (intent === 'SIGNUP') {
+        const existing = await db
+          .query<{ id: string }>('SELECT id FROM users WHERE phone = $1', [normalized])
+          .then((r) => r.rows[0]);
+        if (existing) {
+          throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
+        }
       }
       const { code, expiresInSeconds } = await issueOtp(db, env, { phone: normalized, purpose: 'AUTH' });
       send(res, {
         phone: normalized,
         expiresInSeconds,
-        message: 'Un code de vérification a été envoyé.',
+        message:
+          env.smsProvider === 'console' && !env.isProduction
+            ? 'Mode test : aucun SMS réel envoyé. Utilisez le code de test affiché.'
+            : 'Un code de vérification vous a été envoyé par SMS.',
         ...(env.otpDevReturnCode && !env.isProduction ? { devCode: code } : {}),
       });
     }),
@@ -63,45 +96,59 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
     limiters.otpVerify,
     validate({ body: verifyOtpSchema }),
     asyncHandler(async (req, res) => {
-      const { phone, countryCode, code, deviceInfo, intent } = req.body;
+      const { phone, countryCode, code, deviceInfo, intent, firstName, lastName, password } = req.body;
+      if (intent === 'LOGIN') {
+        throw badRequest('LOGIN_WITH_PASSWORD', LOGIN_WITH_PASSWORD_MESSAGE);
+      }
       const normalized = normalizePhone(phone, countryCode || 'CG');
+
+      const missing: Array<{ field: string; message: string }> = [];
+      if (!firstName) missing.push({ field: 'firstName', message: 'Le prénom est requis.' });
+      if (!lastName) missing.push({ field: 'lastName', message: 'Le nom est requis.' });
+      if (!password) missing.push({ field: 'password', message: 'Le mot de passe est requis.' });
+      if (missing.length > 0 || !password || !firstName || !lastName) {
+        throw badRequest('VALIDATION_ERROR', 'Prénom, nom et mot de passe sont requis pour créer un compte.', missing);
+      }
+
+      // Check before consuming the OTP code.
+      const existing = await db
+        .query<{ id: string }>('SELECT id FROM users WHERE phone = $1', [normalized])
+        .then((r) => r.rows[0]);
+      if (existing) {
+        throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
+      }
+
       await verifyOtp(db, env, { phone: normalized, purpose: 'AUTH', code });
+      const passwordHash = await hashPassword(password);
 
       const result = await db.tx(async (tx) => {
-        let user = await tx
-          .query<UserRow>('SELECT * FROM users WHERE phone = $1', [normalized])
-          .then((r) => r.rows[0]);
-        let isNewUser = false;
-        if (!user) {
-          if (intent === 'LOGIN') {
-            throw notFound('ACCOUNT_NOT_FOUND', 'Aucun compte avec ce numéro. Inscrivez-vous.');
-          }
-          const inserted = await tx.query<UserRow>(
-            `INSERT INTO users (id, phone, phone_verified_at, country_code, role, status)
-             VALUES ($1, $2, now(), $3, 'MEMBER', 'ACTIVE') RETURNING *`,
-            [newId(), normalized, (countryCode || 'CG').toUpperCase()],
+        let inserted;
+        try {
+          inserted = await tx.query<UserRow>(
+            `INSERT INTO users (id, phone, phone_verified_at, country_code, role, status, first_name, last_name, password_hash)
+             VALUES ($1, $2, now(), $3, 'MEMBER', 'ACTIVE', $4, $5, $6) RETURNING *`,
+            [newId(), normalized, (countryCode || 'CG').toUpperCase(), firstName, lastName, passwordHash],
           );
-          user = inserted.rows[0];
-          isNewUser = true;
-          await ensureNotificationPreferences(tx, user.id);
-          await writeAudit(tx, {
-            actorId: user.id,
-            action: 'USER_REGISTERED',
-            entityType: 'user',
-            entityId: user.id,
-            newValue: { phone: normalized },
-          });
-        } else if (intent === 'SIGNUP') {
-          throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
+        } catch (err) {
+          if ((err as { code?: string })?.code === '23505') {
+            throw conflict('PHONE_ALREADY_REGISTERED', 'Ce numéro est déjà inscrit. Connectez-vous.');
+          }
+          throw err;
         }
-        if (user.status === 'SUSPENDED') throw forbidden('ACCOUNT_SUSPENDED', 'Ce compte est suspendu.');
-        if (user.status !== 'ACTIVE') throw forbidden('ACCOUNT_INACTIVE', 'Ce compte n’est pas actif.');
-        await tx.query('UPDATE users SET phone_verified_at = COALESCE(phone_verified_at, now()) WHERE id = $1', [user.id]);
+        const user = inserted.rows[0];
+        await ensureNotificationPreferences(tx, user.id);
+        await writeAudit(tx, {
+          actorId: user.id,
+          action: 'USER_REGISTERED',
+          entityType: 'user',
+          entityId: user.id,
+          newValue: { phone: normalized },
+        });
         const tokens = await createSessionTokens(tx, env, { id: user.id, role: user.role }, {
           deviceInfo: deviceInfo ?? req.header('user-agent') ?? null,
           ip: req.ip ?? null,
         });
-        return { user, tokens, isNewUser };
+        return { user, tokens };
       });
 
       send(res, {
@@ -110,8 +157,50 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
         accessTokenExpiresIn: result.tokens.accessTokenExpiresIn,
         refreshTokenExpiresIn: result.tokens.refreshTokenExpiresIn,
         user: serializeUser(result.user),
-        isNewUser: result.isNewUser,
+        isNewUser: true,
         needsProfile: !result.user.first_name || !result.user.last_name,
+      });
+    }),
+  );
+
+  // --- Login: phone + password, no SMS and no OTP ---
+  router.post(
+    '/login',
+    limiters.login,
+    validate({ body: loginSchema }),
+    asyncHandler(async (req, res) => {
+      const normalized = normalizePhone(req.body.phone, req.body.countryCode || 'CG');
+      const user = await db
+        .query<UserRow & { password_hash: string | null }>('SELECT * FROM users WHERE phone = $1', [normalized])
+        .then((r) => r.rows[0]);
+      if (!user) {
+        throw unauthorized('INVALID_CREDENTIALS', 'Numéro de téléphone ou mot de passe incorrect.');
+      }
+      if (!user.password_hash) {
+        throw unauthorized(
+          'PASSWORD_NOT_SET',
+          "Ce compte n'a pas de mot de passe. Créez un nouveau compte ou contactez le support.",
+        );
+      }
+      const valid = await verifyPassword(req.body.password, user.password_hash);
+      if (!valid) {
+        throw unauthorized('INVALID_CREDENTIALS', 'Numéro de téléphone ou mot de passe incorrect.');
+      }
+      if (user.status === 'SUSPENDED') throw forbidden('ACCOUNT_SUSPENDED', 'Ce compte est suspendu.');
+      if (user.status !== 'ACTIVE') throw forbidden('ACCOUNT_INACTIVE', 'Ce compte n’est pas actif.');
+
+      const tokens = await createSessionTokens(db, env, { id: user.id, role: user.role }, {
+        deviceInfo: req.header('user-agent') ?? null,
+        ip: req.ip ?? null,
+      });
+      send(res, {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        accessTokenExpiresIn: tokens.accessTokenExpiresIn,
+        refreshTokenExpiresIn: tokens.refreshTokenExpiresIn,
+        user: serializeUser(user),
+        isNewUser: false,
+        needsProfile: !user.first_name || !user.last_name,
       });
     }),
   );
@@ -168,6 +257,11 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
       send(res, { user: serializeUser(user) });
     }),
   );
+
+  // An unknown /auth/* path must answer 404. Without this, the request falls
+  // through to routers mounted on /api/v1 that require auth and would answer
+  // 401 "Authentification requise." for a route that does not exist.
+  router.use((_req, _res, next) => next(notFound('ROUTE_NOT_FOUND', 'Route introuvable.')));
 
   return router;
 }

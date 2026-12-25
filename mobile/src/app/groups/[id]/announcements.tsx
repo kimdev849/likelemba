@@ -36,16 +36,14 @@ export default function AnnouncementsScreen() {
 
   if (announcements.isLoading && !announcements.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Annonces" back />
+      <Screen scroll={false} header={<Header title="Annonces" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (announcements.isError && !announcements.data) {
     return (
-      <Screen scroll={false}>
-        <Header title="Annonces" back />
+      <Screen scroll={false} header={<Header title="Annonces" back />}>
         <ErrorState message={errorMessage(announcements.error)} onRetry={() => announcements.refetch()} />
       </Screen>
     );
@@ -53,20 +51,25 @@ export default function AnnouncementsScreen() {
   const list = announcements.data?.announcements ?? [];
 
   return (
-    <Screen>
-      <Header title="Annonces" subtitle={groupQuery.data?.group.name} back />
+    <Screen header={<Header title="Annonces" subtitle={groupQuery.data?.group.name} back />}>
       <ErrorBanner message={error} />
       {isOwner ? (
         <Card>
           <Text style={styles.cardTitle}>Nouvelle annonce</Text>
           <TextField label="Titre" placeholder="Ex. Réunion du dimanche" value={title} onChangeText={setTitle} maxLength={100} />
           <TextField label="Message" placeholder="Écris ton message aux membres…" value={content} onChangeText={setContent} multiline maxLength={2000} />
-          <Button title="Publier" icon="megaphone-outline" onPress={submit} loading={create.isPending} />
+          <Button
+            title="Publier l’annonce"
+            icon="megaphone-outline"
+            onPress={submit}
+            loading={create.isPending}
+            disabled={title.trim().length < 2 || content.trim().length < 2}
+          />
         </Card>
       ) : null}
       <SectionTitle>Messages du groupe</SectionTitle>
       {list.length === 0 ? (
-        <Card>
+        <Card variant="flat">
           <EmptyState icon="megaphone-outline" title="Aucune annonce" message="Les annonces du responsable apparaîtront ici." />
         </Card>
       ) : (
@@ -74,7 +77,7 @@ export default function AnnouncementsScreen() {
           <Card key={a.id}>
             <Text style={styles.title}>{a.title}</Text>
             <Text style={styles.meta}>
-              {initiatorName(a.authorFirstName, a.authorLastName)} • {formatDateTime(a.createdAt)}
+              {initiatorName(a.authorFirstName, a.authorLastName)} — {formatDateTime(a.createdAt)}
             </Text>
             <View style={{ height: spacing.sm }} />
             <Text style={styles.content}>{a.content}</Text>

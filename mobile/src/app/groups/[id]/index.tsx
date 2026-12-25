@@ -1,10 +1,22 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { Screen, Header } from '@/components/layout';
-import { Badge, Button, Card, ErrorBanner, InfoBanner, KeyValue, MenuRow, ProgressBar, SectionTitle } from '@/components/ui';
-import { LoadingState, ErrorState } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  ErrorBanner,
+  ErrorState,
+  InfoBanner,
+  KeyValue,
+  ListCard,
+  LoadingState,
+  MenuRow,
+  ProgressBar,
+  SectionTitle,
+} from '@/components/ui';
 import {
   useCompleteCycle,
   useCreateNextCycle,
@@ -15,7 +27,7 @@ import {
   useValidateCycle,
 } from '@/services/queries';
 import { errorMessage } from '@/services/http';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, spacing, typography } from '@/theme';
 import { formatDate, formatFcfa, frequencyLabel, initiatorName } from '@/utils/format';
 import { contributionStatus, cycleStatus, groupStatus, participationStatus, turnStatus } from '@/utils/status';
 
@@ -25,10 +37,13 @@ export default function GroupDetailScreen() {
   const groupId = String(id ?? '');
   const groupQuery = useGroup(groupId);
   const [error, setError] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'start' | 'complete' | 'newCycle' | 'leave' | null>(null);
 
   const detail = groupQuery.data;
   const cycle = detail?.cycle ?? null;
   const isOwner = detail?.group.role === 'OWNER';
+  const myNextDue = cycle?.myNextDue ?? null;
+  const pending = cycle?.status === 'DRAFT' || cycle?.status === 'PENDING_VALIDATION';
 
   const validateCycle = useValidateCycle(groupId, cycle?.id ?? '');
   const startCycle = useStartCycle(groupId, cycle?.id ?? '');
@@ -39,16 +54,14 @@ export default function GroupDetailScreen() {
 
   if (groupQuery.isLoading && !detail) {
     return (
-      <Screen scroll={false}>
-        <Header title="Groupe" back />
+      <Screen scroll={false} header={<Header title="Groupe" back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (groupQuery.isError && !detail) {
     return (
-      <Screen scroll={false}>
-        <Header title="Groupe" back />
+      <Screen scroll={false} header={<Header title="Groupe" back />}>
         <ErrorState message={errorMessage(groupQuery.error)} onRetry={() => groupQuery.refetch()} />
       </Screen>
     );
@@ -66,87 +79,143 @@ export default function GroupDetailScreen() {
   };
 
   const onValidate = () => run(() => validateCycle.mutateAsync());
-  const onStart = () =>
-    Alert.alert('Démarrer le cycle', 'Les conditions et l’ordre des tours seront verrouillés. Continuer ?', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Démarrer', onPress: () => void run(() => startCycle.mutateAsync()) },
-    ]);
-  const onComplete = () =>
-    Alert.alert('Terminer le cycle', 'Tous les tours sont versés. Terminer le cycle et conserver l’historique ?', [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Terminer', onPress: () => void run(() => completeCycle.mutateAsync()) },
-    ]);
-  const onNewCycle = () =>
-    Alert.alert('Nouveau cycle', 'Préparer un nouveau cycle avec les mêmes membres et conditions ?', [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Préparer',
-        onPress: () => void run(() => createNext.mutateAsync({}), () => router.push(`/groups/${groupId}/conditions`)),
-      },
-    ]);
-  const onLeave = () =>
-    Alert.alert('Quitter le groupe', 'Veux-tu vraiment quitter ce groupe ?', [
-      { text: 'Annuler', style: 'cancel' },
-      {
-        text: 'Quitter',
-        style: 'destructive',
-        onPress: () => void run(() => leaveGroup.mutateAsync(), () => router.replace('/(tabs)/groups')),
-      },
-    ]);
+  const onStart = () => setConfirmAction('start');
+  const onComplete = () => setConfirmAction('complete');
+  const onNewCycle = () => setConfirmAction('newCycle');
+  const onLeave = () => setConfirmAction('leave');
 
-  const busy = validateCycle.isPending || startCycle.isPending || completeCycle.isPending || createNext.isPending || leaveGroup.isPending || updateGroup.isPending;
-  const pending = cycle && ['DRAFT', 'PENDING_VALIDATION', 'READY'].includes(cycle.status);
+  const handleConfirm = async () => {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (action === 'start') await run(() => startCycle.mutateAsync());
+    else if (action === 'complete') await run(() => completeCycle.mutateAsync());
+    else if (action === 'newCycle') {
+      await run(() => createNext.mutateAsync({}), () => router.push(`/groups/${groupId}/conditions`));
+    } else if (action === 'leave') {
+      await run(() => leaveGroup.mutateAsync(), () => router.replace('/(tabs)/groups'));
+    }
+  };
+
+  const dialogConfig =
+    confirmAction === 'start'
+      ? {
+          title: 'Démarrer le cycle',
+          message: 'Les conditions et l’ordre des tours seront verrouillés. Continue ?',
+          confirmLabel: 'Démarrer',
+          destructive: false,
+        }
+      : confirmAction === 'complete'
+        ? {
+            title: 'Terminer le cycle',
+            message: 'Tous les tours sont versés. Terminer le cycle et garder l’historique ?',
+            confirmLabel: 'Terminer',
+            destructive: false,
+          }
+        : confirmAction === 'newCycle'
+          ? {
+              title: 'Nouveau cycle',
+              message: 'Préparer un nouveau cycle avec les mêmes membres et conditions ?',
+              confirmLabel: 'Préparer',
+              destructive: false,
+            }
+          : confirmAction === 'leave'
+            ? {
+                title: 'Quitter le groupe',
+                message: 'Voulez-vous vraiment quitter ce groupe ?',
+                confirmLabel: 'Quitter',
+                destructive: true,
+              }
+            : null;
+
+  const busy =
+    validateCycle.isPending ||
+    startCycle.isPending ||
+    completeCycle.isPending ||
+    createNext.isPending ||
+    leaveGroup.isPending ||
+    updateGroup.isPending;
   const allTurnsPaid = cycle?.status === 'ACTIVE' && cycle.turnsCount > 0 && cycle.paidTurns === cycle.turnsCount;
-  const myNextDue = cycle?.myNextDue ?? null;
   const expectedPot = cycle ? cycle.amountPerHead * cycle.totalHeads : 0;
 
   return (
-    <Screen refreshControl={<RefreshControl refreshing={groupQuery.isRefetching} onRefresh={() => { void groupQuery.refetch(); }} />}>
-      <Header title={detail.group.name} subtitle={`${detail.group.membersCount} membre${detail.group.membersCount > 1 ? 's' : ''} • ${isOwner ? 'Responsable' : 'Membre'}`} back />
+    <Screen
+      header={
+        <Header
+          title={detail.group.name}
+          subtitle={`${detail.group.membersCount} membre${detail.group.membersCount > 1 ? 's' : ''} — ${isOwner ? 'Responsable' : 'Membre'}`}
+          back
+        />
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={groupQuery.isRefetching}
+          tintColor={colors.primary}
+          colors={[colors.primary]}
+          onRefresh={() => {
+            void groupQuery.refetch();
+          }}
+        />
+      }
+    >
       <ErrorBanner message={error} />
 
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, flexWrap: 'wrap' }}>
+      {/* Badges d'état en ligne */}
+      <View style={styles.badgeRow}>
         <Badge display={groupStatus(detail.group.status)} />
         {cycle ? <Badge display={cycleStatus(cycle.status)} /> : null}
       </View>
 
+      {/* Contenu principal */}
       {!cycle ? (
         <Card>
           <Text style={styles.cardTitle}>Conditions à définir</Text>
           <Text style={styles.muted}>
             {isOwner
-              ? 'Indique le montant par tête, la fréquence et la date de départ pour préparer le premier cycle.'
+              ? 'Définis le montant par tête, la fréquence et la date de départ pour préparer le premier cycle.'
               : 'Le responsable doit encore définir les conditions du cycle.'}
           </Text>
           {isOwner ? (
-            <Button title="Définir les conditions" onPress={() => router.push(`/groups/${groupId}/conditions`)} style={{ marginTop: spacing.md }} />
+            <Button
+              title="Définir les conditions"
+              onPress={() => router.push(`/groups/${groupId}/conditions`)}
+              style={{ marginTop: spacing.md }}
+            />
           ) : null}
         </Card>
       ) : (
         <>
-          <Card>
+          {/* Cycle en cours - affichage hero variant */}
+          <Card variant="hero" style={styles.heroCard}>
             <View style={styles.rowBetween}>
-              <Text style={styles.cardTitle}>Cycle {cycle.cycleNumber}</Text>
-              <Badge display={cycleStatus(cycle.status)} small />
+              <Text style={styles.heroLabel}>Cycle {cycle.cycleNumber}</Text>
+              <Badge display={cycleStatus(cycle.status)} small onDark />
             </View>
-            <KeyValue label="Montant par tête" value={formatFcfa(cycle.amountPerHead)} strong />
-            <KeyValue label="Fréquence" value={frequencyLabel(cycle.frequency)} />
-            <KeyValue label="Têtes / tours" value={`${cycle.totalHeads} tête${cycle.totalHeads > 1 ? 's' : ''} = ${cycle.totalHeads} tour${cycle.totalHeads > 1 ? 's' : ''}`} />
-            <KeyValue label="Cagnotte prévisionnelle" value={formatFcfa(expectedPot)} />
-            <KeyValue label="Date de début" value={formatDate(cycle.startDate)} />
-            {cycle.endDate ? <KeyValue label="Fin prévue" value={formatDate(cycle.endDate)} /> : null}
-            {cycle.lateRule ? <KeyValue label="Règle de retard" value={cycle.lateRule} /> : null}
+            <Text style={styles.heroAmount}>{formatFcfa(expectedPot)}</Text>
+            <Text style={styles.heroMeta}>
+              {formatFcfa(cycle.amountPerHead)} / tête • {frequencyLabel(cycle.frequency)} • {cycle.totalHeads} tour{cycle.totalHeads > 1 ? 's' : ''}
+            </Text>
             {cycle.status === 'ACTIVE' ? (
-              <View style={{ marginTop: spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.muted}>Progression des tours</Text>
-                  <Text style={styles.captionStrong}>
+              <View style={{ marginTop: spacing.md }}>
+                <View style={[styles.rowBetween, { marginBottom: 6 }]}>
+                  <Text style={styles.heroMeta}>Progression des tours</Text>
+                  <Text style={styles.heroProgressText}>
                     {cycle.paidTurns}/{cycle.turnsCount} versés
                   </Text>
                 </View>
-                <ProgressBar percent={cycle.progress?.percent ?? 0} />
+                <ProgressBar percent={cycle.progress?.percent ?? 0} onDark />
               </View>
             ) : null}
+          </Card>
+
+          {/* Conditions du cycle - format KeyValue varié */}
+          <Card>
+            <Text style={styles.cardTitle}>Conditions du cycle</Text>
+            <KeyValue label="Montant par tête" value={formatFcfa(cycle.amountPerHead)} strong tabular />
+            <KeyValue label="Fréquence" value={frequencyLabel(cycle.frequency)} />
+            <KeyValue label="Têtes / tours" value={`${cycle.totalHeads} tête${cycle.totalHeads > 1 ? 's' : ''} = ${cycle.totalHeads} tour${cycle.totalHeads > 1 ? 's' : ''}`} />
+            <KeyValue label="Date de début" value={formatDate(cycle.startDate)} />
+            {cycle.endDate ? <KeyValue label="Fin prévue" value={formatDate(cycle.endDate)} /> : null}
+            {cycle.lateRule ? <KeyValue label="Règle de retard" value={cycle.lateRule} /> : null}
             {isOwner && ['DRAFT', 'PENDING'].includes(detail.group.status) ? (
               <Button
                 title="Modifier les conditions"
@@ -160,14 +229,14 @@ export default function GroupDetailScreen() {
 
           {cycle.nextTurn && cycle.status === 'ACTIVE' ? (
             <Card>
-              <Text style={styles.cardTitle}>Tour actuel</Text>
-              <Text style={styles.turnTitle}>
-                Tour {cycle.nextTurn.turnNumber} • {initiatorName(cycle.nextTurn.beneficiaryFirstName, cycle.nextTurn.beneficiaryLastName)}
-              </Text>
-              <Text style={styles.muted}>Prévu le {formatDate(cycle.nextTurn.scheduledDate)}</Text>
-              <View style={{ marginTop: spacing.sm }}>
+              <View style={styles.rowBetween}>
+                <Text style={styles.cardTitle}>Tour actuel</Text>
                 <Badge display={turnStatus(cycle.nextTurn.status)} small />
               </View>
+              <Text style={styles.turnTitle}>
+                Tour {cycle.nextTurn.turnNumber} — {initiatorName(cycle.nextTurn.beneficiaryFirstName, cycle.nextTurn.beneficiaryLastName)}
+              </Text>
+              <Text style={styles.muted}>Prévu le {formatDate(cycle.nextTurn.scheduledDate)}</Text>
               <Button
                 title="Voir tous les tours"
                 variant="outline"
@@ -179,16 +248,18 @@ export default function GroupDetailScreen() {
           ) : null}
 
           {myNextDue && cycle.status === 'ACTIVE' ? (
-            <Card style={{ borderColor: colors.primary, borderWidth: 1.5 }}>
+            <Card variant="tinted">
               <View style={styles.rowBetween}>
-                <Text style={styles.cardTitle}>Ma prochaine cotisation</Text>
+                <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Ma prochaine cotisation</Text>
                 <Badge display={contributionStatus(myNextDue.status)} small />
               </View>
               <Text style={styles.amount}>{formatFcfa(myNextDue.amountDue)}</Text>
-              <Text style={styles.muted}>
-                Tour {myNextDue.periodNumber} • échéance {formatDate(myNextDue.dueDate)} • {myNextDue.headsCount} tête{myNextDue.headsCount > 1 ? 's' : ''} à payer
+              <Text style={[styles.muted, { color: colors.primaryDark }]}>
+                Tour {myNextDue.periodNumber} — échéance le {formatDate(myNextDue.dueDate)} — {myNextDue.headsCount} tête{myNextDue.headsCount > 1 ? 's' : ''}
               </Text>
-              {myNextDue.amountPaid > 0 ? <Text style={styles.muted}>Déjà payé : {formatFcfa(myNextDue.amountPaid)}</Text> : null}
+              {myNextDue.amountPaid > 0 ? (
+                <Text style={[styles.muted, { color: colors.primary }]}>Déjà payé : {formatFcfa(myNextDue.amountPaid)}</Text>
+              ) : null}
               <View style={{ marginTop: spacing.md }}>
                 {myNextDue.pendingPaymentId ? (
                   <Button
@@ -212,9 +283,11 @@ export default function GroupDetailScreen() {
               </View>
             </Card>
           ) : null}
-          {cycle.status === 'ACTIVE' && !myNextDue ? <InfoBanner message="Toutes tes cotisations de ce cycle sont payées." tone="success" /> : null}
+          {cycle.status === 'ACTIVE' && !myNextDue ? (
+            <InfoBanner message="Toutes tes cotisations de ce cycle sont payées." tone="success" />
+          ) : null}
 
-          {/* Validation flow */}
+          {/* Validation du cycle */}
           {pending ? (
             <Card>
               <Text style={styles.cardTitle}>Validation du cycle</Text>
@@ -235,9 +308,11 @@ export default function GroupDetailScreen() {
               ) : null}
               {cycle.status === 'PENDING_VALIDATION' ? (
                 isOwner ? (
-                  <Text style={[styles.muted, { marginTop: spacing.sm }]}>Tu as déjà confirmé. Attends les autres membres.</Text>
+                  <Text style={[styles.muted, { marginTop: spacing.sm }]}>Tu as déjà confirmé. En attente des autres membres.</Text>
                 ) : cycle.myParticipationStatus === 'CONFIRMED' ? (
-                  <InfoBanner message="Tu as confirmé ta participation." tone="success" />
+                  <View style={{ marginTop: spacing.sm }}>
+                    <InfoBanner message="Tu as confirmé ta participation." tone="success" />
+                  </View>
                 ) : (
                   <Button title="Confirmer ma participation" onPress={onValidate} loading={validateCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
                 )
@@ -245,18 +320,23 @@ export default function GroupDetailScreen() {
               {isOwner && cycle.status === 'READY' ? (
                 <Button title="Démarrer le cycle" onPress={onStart} loading={startCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
               ) : null}
-              {!isOwner ? <Text style={[styles.muted, { marginTop: spacing.sm }]}>Ta participation : {participationStatus(cycle.myParticipationStatus).label}</Text> : null}
+              {!isOwner ? (
+                <Text style={[styles.muted, { marginTop: spacing.sm }]}>
+                  Ta participation : {participationStatus(cycle.myParticipationStatus).label}
+                </Text>
+              ) : null}
             </Card>
           ) : null}
 
+          {/* Tous les tours versés - propriétaire */}
           {allTurnsPaid && isOwner ? (
-            <Card style={{ backgroundColor: colors.successLight, borderColor: colors.successLight }}>
+            <Card variant="tinted">
               <Text style={[styles.cardTitle, { color: colors.success }]}>Tous les tours sont versés</Text>
               <Button title="Terminer le cycle" onPress={onComplete} loading={completeCycle.isPending} disabled={busy} style={{ marginTop: spacing.sm }} />
             </Card>
           ) : null}
           {cycle.status === 'COMPLETED' && isOwner ? (
-            <Card style={{ backgroundColor: colors.primaryLight, borderColor: colors.primaryLight }}>
+            <Card variant="tinted">
               <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Cycle terminé</Text>
               <Text style={[styles.muted, { color: colors.primaryDark }]}>
                 L’historique reste consultable. Prépare un nouveau cycle avec les mêmes membres.
@@ -267,29 +347,54 @@ export default function GroupDetailScreen() {
         </>
       )}
 
-      {/* Owner tools */}
+      {/* Actions du propriétaire */}
       {isOwner ? (
         <>
           <SectionTitle>Gestion du groupe</SectionTitle>
-          <Card>
-            <MenuRow icon="people-outline" title="Têtes et ordre des tours" subtitle={cycle && cycle.status === 'DRAFT' ? 'Attribuer les têtes, définir l’ordre' : 'Verrouillé après proposition'} onPress={() => router.push(`/groups/${groupId}/heads`)} />
-            <MenuRow icon="mail-outline" title="Inviter des membres" subtitle="Partager un code ou un lien d’invitation" onPress={() => router.push(`/groups/${groupId}/invite`)} />
-            <MenuRow icon="megaphone-outline" title="Annonces" subtitle="Informer les membres" onPress={() => router.push(`/groups/${groupId}/announcements`)} />
-            <MenuRow icon="person-add-outline" title="Membres" subtitle="Liste, têtes et transfert de responsabilité" onPress={() => router.push(`/groups/${groupId}/members`)} />
-            <MenuRow icon="time-outline" title="Historique" subtitle="Événements du groupe" onPress={() => router.push(`/groups/${groupId}/history`)} />
-          </Card>
+          <ListCard>
+            <MenuRow
+              icon="people-outline"
+              title="Têtes et ordre des tours"
+              subtitle={cycle && cycle.status === 'DRAFT' ? 'Attribuer les têtes, définir l’ordre' : 'Verrouillé après proposition'}
+              onPress={() => router.push(`/groups/${groupId}/heads`)}
+            />
+            <MenuRow
+              icon="mail-outline"
+              title="Inviter des membres"
+              subtitle="Partager un code ou un lien d’invitation"
+              onPress={() => router.push(`/groups/${groupId}/invite`)}
+            />
+            <MenuRow
+              icon="megaphone-outline"
+              title="Annonces"
+              subtitle="Informer les membres"
+              onPress={() => router.push(`/groups/${groupId}/announcements`)}
+            />
+            <MenuRow
+              icon="person-add-outline"
+              title="Membres"
+              subtitle="Liste, têtes et transfert de responsabilité"
+              onPress={() => router.push(`/groups/${groupId}/members`)}
+            />
+            <MenuRow
+              icon="time-outline"
+              title="Historique"
+              subtitle="Événements du groupe"
+              onPress={() => router.push(`/groups/${groupId}/history`)}
+            />
+          </ListCard>
         </>
       ) : (
         <>
           <SectionTitle>Le groupe</SectionTitle>
-          <Card>
+          <ListCard>
             <MenuRow icon="megaphone-outline" title="Annonces" subtitle="Messages du responsable" onPress={() => router.push(`/groups/${groupId}/announcements`)} />
             <MenuRow icon="people-outline" title="Membres" subtitle="Voir qui participe" onPress={() => router.push(`/groups/${groupId}/members`)} />
             <MenuRow icon="time-outline" title="Historique" subtitle="Événements du groupe" onPress={() => router.push(`/groups/${groupId}/history`)} />
             {cycle?.status !== 'ACTIVE' ? (
               <MenuRow icon="exit-outline" title="Quitter le groupe" tone="danger" onPress={onLeave} />
             ) : null}
-          </Card>
+          </ListCard>
         </>
       )}
 
@@ -299,14 +404,14 @@ export default function GroupDetailScreen() {
           {detail.cycles
             .filter((c) => c.id !== cycle?.id)
             .map((c) => (
-              <Pressable key={c.id} onPress={() => router.push(`/cycles/${c.id}/turns`)}>
+              <Pressable key={c.id} onPress={() => router.push(`/cycles/${c.id}/turns`)} style={({ pressed }) => pressed && { opacity: 0.9 }}>
                 <Card>
                   <View style={styles.rowBetween}>
                     <Text style={styles.cardTitle}>Cycle {c.cycleNumber}</Text>
                     <Badge display={cycleStatus(c.status)} small />
                   </View>
                   <Text style={styles.muted}>
-                    {c.progress.paidTurns}/{c.progress.totalTurns} tours versés • {formatFcfa(c.amountPerHead)} par tête
+                    {c.progress.paidTurns}/${c.progress.totalTurns} tours versés — {formatFcfa(c.amountPerHead)} / tête
                   </Text>
                 </Card>
               </Pressable>
@@ -315,15 +420,31 @@ export default function GroupDetailScreen() {
       ) : null}
 
       {!isOwner && !cycle ? <Button title="Quitter le groupe" variant="danger" onPress={onLeave} /> : null}
+
+      <ConfirmDialog
+        visible={Boolean(dialogConfig)}
+        title={dialogConfig?.title ?? ''}
+        message={dialogConfig?.message ?? ''}
+        confirmLabel={dialogConfig?.confirmLabel}
+        destructive={dialogConfig?.destructive}
+        loading={busy}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => void handleConfirm()}
+      />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  badgeRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md, flexWrap: 'wrap' },
+  heroCard: { padding: spacing.xl },
+  heroLabel: { ...typography.caption, color: colors.whiteMuted, flex: 1 },
+  heroAmount: { ...typography.amountLg, color: colors.white, marginTop: spacing.xs },
+  heroMeta: { ...typography.caption, color: colors.whiteMuted, marginTop: 4 },
+  heroProgressText: { ...typography.captionStrong, color: colors.white },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  cardTitle: { ...typography.subheading, color: colors.text },
+  cardTitle: { ...typography.subheading, color: colors.text, marginBottom: 4 },
   muted: { ...typography.caption, color: colors.textSecondary, marginTop: 4 },
-  captionStrong: { ...typography.captionStrong, color: colors.text },
   turnTitle: { ...typography.bodyStrong, color: colors.text, marginTop: spacing.xs },
   amount: { ...typography.amount, color: colors.primaryDark, marginTop: spacing.xs },
 });
