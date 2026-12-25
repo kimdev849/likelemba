@@ -488,11 +488,11 @@ export function LogoutModal({
         >
           <View style={styles.modalHeader}>
             <Ionicons name="log-out" size={24} color={colors.primary} style={{ marginRight: 8 }} />
-            <Text style={styles.modalTitle}>Se déconnecter ?</Text>
+            <Text style={styles.modalTitle}>{t('logoutModalTitle')}</Text>
           </View>
           <View style={styles.modalContent}>
             <Text style={styles.modalSubtitle}>
-              Vous pourrez vous reconnecter à tout moment.
+              {t('logoutModalMessage')}
             </Text>
           </View>
           <View style={styles.modalActions}>
@@ -501,14 +501,14 @@ export function LogoutModal({
               onPress={onCancel}
               style={({ pressed }) => [styles.modalBtn, styles.modalBtnSecondary, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.modalBtnText}>Annuler</Text>
+              <Text style={styles.modalBtnText}>{t('cancel')}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={onConfirm}
               style={({ pressed }) => [styles.modalBtn, styles.modalBtnPrimary, pressed && { opacity: 0.8 }]}
             >
-              <Text style={styles.modalBtnText}>Se déconnecter</Text>
+              <Text style={styles.modalBtnText}>{t('logoutConfirm')}</Text>
             </Pressable>
           </View>
         </Pressable>
@@ -574,8 +574,9 @@ export function SkeletonBlock({
 }
 
 export function HomeSkeleton() {
+  const t = useT();
   return (
-    <View accessibilityLabel="Chargement en cours">
+    <View accessibilityLabel={t('loading')}>
       <View style={styles.skelTopRow}>
         <SkeletonBlock width={42} height={42} radiusSize={21} />
         <View style={{ flex: 1, gap: 6 }}>
@@ -605,8 +606,9 @@ export function HomeSkeleton() {
 }
 
 export function ListSkeleton({ count = 4 }: { count?: number }) {
+  const t = useT();
   return (
-    <View accessibilityLabel="Chargement en cours">
+    <View accessibilityLabel={t('loading')}>
       {Array.from({ length: count }).map((_, i) => (
         <Card key={i} variant="flat">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

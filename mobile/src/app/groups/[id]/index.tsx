@@ -30,8 +30,10 @@ import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { formatDate, formatFcfa, frequencyLabel, initiatorName } from '@/utils/format';
 import { contributionStatus, cycleStatus, groupStatus, participationStatus, turnStatus } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function GroupDetailScreen() {
+  const t = useT();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
@@ -54,14 +56,14 @@ export default function GroupDetailScreen() {
 
   if (groupQuery.isLoading && !detail) {
     return (
-      <Screen scroll={false} header={<Header title="Groupe" back />}>
+      <Screen scroll={false} header={<Header title={t('groupFallback')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (groupQuery.isError && !detail) {
     return (
-      <Screen scroll={false} header={<Header title="Groupe" back />}>
+      <Screen scroll={false} header={<Header title={t('groupFallback')} back />}>
         <ErrorState message={errorMessage(groupQuery.error)} onRetry={() => groupQuery.refetch()} />
       </Screen>
     );
@@ -99,30 +101,30 @@ export default function GroupDetailScreen() {
   const dialogConfig =
     confirmAction === 'start'
       ? {
-          title: 'Démarrer le cycle',
-          message: 'Les conditions et l’ordre des tours seront verrouillés. Continue ?',
-          confirmLabel: 'Démarrer',
+          title: t('groupDlgStartTitle'),
+          message: t('groupDlgStartMsg'),
+          confirmLabel: t('groupDlgStartBtn'),
           destructive: false,
         }
       : confirmAction === 'complete'
         ? {
-            title: 'Terminer le cycle',
-            message: 'Tous les tours sont versés. Terminer le cycle et garder l’historique ?',
-            confirmLabel: 'Terminer',
+            title: t('groupDlgCompleteTitle'),
+            message: t('groupDlgCompleteMsg'),
+            confirmLabel: t('groupDlgCompleteBtn'),
             destructive: false,
           }
         : confirmAction === 'newCycle'
           ? {
-              title: 'Nouveau cycle',
-              message: 'Préparer un nouveau cycle avec les mêmes membres et conditions ?',
-              confirmLabel: 'Préparer',
+              title: t('groupDlgNewTitle'),
+              message: t('groupDlgNewMsg'),
+              confirmLabel: t('groupDlgNewBtn'),
               destructive: false,
             }
           : confirmAction === 'leave'
             ? {
-                title: 'Quitter le groupe',
-                message: 'Voulez-vous vraiment quitter ce groupe ?',
-                confirmLabel: 'Quitter',
+                title: t('groupDlgLeaveTitle'),
+                message: t('groupDlgLeaveMsg'),
+                confirmLabel: t('groupDlgLeaveBtn'),
                 destructive: true,
               }
             : null;
@@ -142,7 +144,10 @@ export default function GroupDetailScreen() {
       header={
         <Header
           title={detail.group.name}
-          subtitle={`${detail.group.membersCount} membre${detail.group.membersCount > 1 ? 's' : ''} — ${isOwner ? 'Responsable' : 'Membre'}`}
+          subtitle={t('groupHeaderSubtitle', {
+            members: t(detail.group.membersCount > 1 ? 'memberPlural' : 'memberSingular', { count: detail.group.membersCount }),
+            role: isOwner ? t('roleOwner') : t('roleMember'),
+          })}
           back
         />
       }
@@ -168,15 +173,13 @@ export default function GroupDetailScreen() {
       {/* Contenu principal */}
       {!cycle ? (
         <Card>
-          <Text style={styles.cardTitle}>Conditions à définir</Text>
+          <Text style={styles.cardTitle}>{t('groupConditionsToDefine')}</Text>
           <Text style={styles.muted}>
-            {isOwner
-              ? 'Définis le montant par tête, la fréquence et la date de départ pour préparer le premier cycle.'
-              : 'Le responsable doit encore définir les conditions du cycle.'}
+            {isOwner ? t('groupConditionsOwnerMsg') : t('groupConditionsMemberMsg')}
           </Text>
           {isOwner ? (
             <Button
-              title="Définir les conditions"
+              title={t('groupDefineConditions')}
               onPress={() => router.push(`/groups/${groupId}/conditions`)}
               style={{ marginTop: spacing.md }}
             />
@@ -187,19 +190,23 @@ export default function GroupDetailScreen() {
           {/* Cycle en cours - affichage hero variant */}
           <Card variant="hero" style={styles.heroCard}>
             <View style={styles.rowBetween}>
-              <Text style={styles.heroLabel}>Cycle {cycle.cycleNumber}</Text>
+              <Text style={styles.heroLabel}>{t('groupCycleLabel', { number: cycle.cycleNumber })}</Text>
               <Badge display={cycleStatus(cycle.status)} small onDark />
             </View>
             <Text style={styles.heroAmount}>{formatFcfa(expectedPot)}</Text>
             <Text style={styles.heroMeta}>
-              {formatFcfa(cycle.amountPerHead)} / tête • {frequencyLabel(cycle.frequency)} • {cycle.totalHeads} tour{cycle.totalHeads > 1 ? 's' : ''}
+              {t('groupHeroMeta', {
+                amount: formatFcfa(cycle.amountPerHead),
+                frequency: frequencyLabel(cycle.frequency),
+                rounds: t(cycle.totalHeads > 1 ? 'roundPlural' : 'roundSingular', { count: cycle.totalHeads }),
+              })}
             </Text>
             {cycle.status === 'ACTIVE' ? (
               <View style={{ marginTop: spacing.md }}>
                 <View style={[styles.rowBetween, { marginBottom: 6 }]}>
-                  <Text style={styles.heroMeta}>Progression des tours</Text>
+                  <Text style={styles.heroMeta}>{t('groupTurnsProgress')}</Text>
                   <Text style={styles.heroProgressText}>
-                    {cycle.paidTurns}/{cycle.turnsCount} versés
+                    {t('groupTurnsPaidCount', { paid: cycle.paidTurns, total: cycle.turnsCount })}
                   </Text>
                 </View>
                 <ProgressBar percent={cycle.progress?.percent ?? 0} onDark />
@@ -209,16 +216,22 @@ export default function GroupDetailScreen() {
 
           {/* Conditions du cycle - format KeyValue varié */}
           <Card>
-            <Text style={styles.cardTitle}>Conditions du cycle</Text>
-            <KeyValue label="Montant par tête" value={formatFcfa(cycle.amountPerHead)} strong tabular />
-            <KeyValue label="Fréquence" value={frequencyLabel(cycle.frequency)} />
-            <KeyValue label="Têtes / tours" value={`${cycle.totalHeads} tête${cycle.totalHeads > 1 ? 's' : ''} = ${cycle.totalHeads} tour${cycle.totalHeads > 1 ? 's' : ''}`} />
-            <KeyValue label="Date de début" value={formatDate(cycle.startDate)} />
-            {cycle.endDate ? <KeyValue label="Fin prévue" value={formatDate(cycle.endDate)} /> : null}
-            {cycle.lateRule ? <KeyValue label="Règle de retard" value={cycle.lateRule} /> : null}
+            <Text style={styles.cardTitle}>{t('invitationConditions')}</Text>
+            <KeyValue label={t('invitationAmountPerHead')} value={formatFcfa(cycle.amountPerHead)} strong tabular />
+            <KeyValue label={t('invitationFrequency')} value={frequencyLabel(cycle.frequency)} />
+            <KeyValue
+              label={t('groupHeadsTurnsLabel')}
+              value={t('groupHeadsTurnsValue', {
+                heads: t(cycle.totalHeads > 1 ? 'headPlural' : 'headSingular', { count: cycle.totalHeads }),
+                rounds: t(cycle.totalHeads > 1 ? 'roundPlural' : 'roundSingular', { count: cycle.totalHeads }),
+              })}
+            />
+            <KeyValue label={t('invitationStartDate')} value={formatDate(cycle.startDate)} />
+            {cycle.endDate ? <KeyValue label={t('groupEndExpected')} value={formatDate(cycle.endDate)} /> : null}
+            {cycle.lateRule ? <KeyValue label={t('invitationLateRule')} value={cycle.lateRule} /> : null}
             {isOwner && ['DRAFT', 'PENDING'].includes(detail.group.status) ? (
               <Button
-                title="Modifier les conditions"
+                title={t('groupEditConditions')}
                 variant="outline"
                 size="sm"
                 onPress={() => router.push(`/groups/${groupId}/conditions`)}
@@ -230,15 +243,18 @@ export default function GroupDetailScreen() {
           {cycle.nextTurn && cycle.status === 'ACTIVE' ? (
             <Card>
               <View style={styles.rowBetween}>
-                <Text style={styles.cardTitle}>Tour actuel</Text>
+                <Text style={styles.cardTitle}>{t('groupCurrentTurn')}</Text>
                 <Badge display={turnStatus(cycle.nextTurn.status)} small />
               </View>
               <Text style={styles.turnTitle}>
-                Tour {cycle.nextTurn.turnNumber} — {initiatorName(cycle.nextTurn.beneficiaryFirstName, cycle.nextTurn.beneficiaryLastName)}
+                {t('groupTurnLine', {
+                  turn: cycle.nextTurn.turnNumber,
+                  name: initiatorName(cycle.nextTurn.beneficiaryFirstName, cycle.nextTurn.beneficiaryLastName),
+                })}
               </Text>
-              <Text style={styles.muted}>Prévu le {formatDate(cycle.nextTurn.scheduledDate)}</Text>
+              <Text style={styles.muted}>{t('groupScheduledFor', { date: formatDate(cycle.nextTurn.scheduledDate) })}</Text>
               <Button
-                title="Voir tous les tours"
+                title={t('groupSeeAllTurns')}
                 variant="outline"
                 size="sm"
                 onPress={() => router.push(`/cycles/${cycle.id}/turns`)}
@@ -250,27 +266,31 @@ export default function GroupDetailScreen() {
           {myNextDue && cycle.status === 'ACTIVE' ? (
             <Card variant="tinted">
               <View style={styles.rowBetween}>
-                <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Ma prochaine cotisation</Text>
+                <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>{t('groupNextDueTitle')}</Text>
                 <Badge display={contributionStatus(myNextDue.status)} small />
               </View>
               <Text style={styles.amount}>{formatFcfa(myNextDue.amountDue)}</Text>
               <Text style={[styles.muted, { color: colors.primaryDark }]}>
-                Tour {myNextDue.periodNumber} — échéance le {formatDate(myNextDue.dueDate)} — {myNextDue.headsCount} tête{myNextDue.headsCount > 1 ? 's' : ''}
+                {t('groupNextDueMeta', {
+                  turn: myNextDue.periodNumber,
+                  date: formatDate(myNextDue.dueDate),
+                  heads: t(myNextDue.headsCount > 1 ? 'headPlural' : 'headSingular', { count: myNextDue.headsCount }),
+                })}
               </Text>
               {myNextDue.amountPaid > 0 ? (
-                <Text style={[styles.muted, { color: colors.primary }]}>Déjà payé : {formatFcfa(myNextDue.amountPaid)}</Text>
+                <Text style={[styles.muted, { color: colors.primary }]}>{t('groupAlreadyPaid', { amount: formatFcfa(myNextDue.amountPaid) })}</Text>
               ) : null}
               <View style={{ marginTop: spacing.md }}>
                 {myNextDue.pendingPaymentId ? (
                   <Button
-                    title="Suivre le paiement en attente"
+                    title={t('groupFollowPending')}
                     variant="secondary"
                     icon="time-outline"
                     onPress={() => router.push(`/payments/${myNextDue.pendingPaymentId}`)}
                   />
                 ) : (
                   <Button
-                    title="Payer ma cotisation"
+                    title={t('groupPayContribution')}
                     icon="card-outline"
                     onPress={() =>
                       router.push({
@@ -284,45 +304,45 @@ export default function GroupDetailScreen() {
             </Card>
           ) : null}
           {cycle.status === 'ACTIVE' && !myNextDue ? (
-            <InfoBanner message="Toutes tes cotisations de ce cycle sont payées." tone="success" />
+            <InfoBanner message={t('groupAllPaid')} tone="success" />
           ) : null}
 
           {/* Validation du cycle */}
           {pending ? (
             <Card>
-              <Text style={styles.cardTitle}>Validation du cycle</Text>
+              <Text style={styles.cardTitle}>{t('groupValidationTitle')}</Text>
               <Text style={styles.muted}>
                 {cycle.status === 'DRAFT'
                   ? isOwner
-                    ? 'Vérifie les têtes et l’ordre des tours, puis propose le cycle aux membres.'
-                    : 'En attente de la proposition du responsable.'
+                    ? t('groupDraftOwnerMsg')
+                    : t('groupDraftMemberMsg')
                   : cycle.status === 'PENDING_VALIDATION'
-                    ? `Confirmations : ${cycle.validation.confirmed}/${cycle.validation.total}. Chaque membre doit confirmer sa participation.`
-                    : 'Tous les membres ont confirmé. Le responsable peut démarrer le cycle.'}
+                    ? t('groupConfirmations', { confirmed: cycle.validation.confirmed, total: cycle.validation.total })
+                    : t('groupAllConfirmedMsg')}
               </Text>
               <View style={{ marginTop: spacing.sm }}>
                 <ProgressBar percent={cycle.validation.total > 0 ? (cycle.validation.confirmed / cycle.validation.total) * 100 : 0} />
               </View>
               {isOwner && cycle.status === 'DRAFT' ? (
-                <Button title="Proposer le cycle aux membres" onPress={onValidate} loading={validateCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
+                <Button title={t('groupProposeBtn')} onPress={onValidate} loading={validateCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
               ) : null}
               {cycle.status === 'PENDING_VALIDATION' ? (
                 isOwner ? (
-                  <Text style={[styles.muted, { marginTop: spacing.sm }]}>Tu as déjà confirmé. En attente des autres membres.</Text>
+                  <Text style={[styles.muted, { marginTop: spacing.sm }]}>{t('groupOwnerAlreadyConfirmed')}</Text>
                 ) : cycle.myParticipationStatus === 'CONFIRMED' ? (
                   <View style={{ marginTop: spacing.sm }}>
-                    <InfoBanner message="Tu as confirmé ta participation." tone="success" />
+                    <InfoBanner message={t('groupConfirmedInfo')} tone="success" />
                   </View>
                 ) : (
-                  <Button title="Confirmer ma participation" onPress={onValidate} loading={validateCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
+                  <Button title={t('groupConfirmParticipation')} onPress={onValidate} loading={validateCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
                 )
               ) : null}
               {isOwner && cycle.status === 'READY' ? (
-                <Button title="Démarrer le cycle" onPress={onStart} loading={startCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
+                <Button title={t('groupStartCycle')} onPress={onStart} loading={startCycle.isPending} disabled={busy} style={{ marginTop: spacing.md }} />
               ) : null}
               {!isOwner ? (
                 <Text style={[styles.muted, { marginTop: spacing.sm }]}>
-                  Ta participation : {participationStatus(cycle.myParticipationStatus).label}
+                  {t('groupParticipation', { status: participationStatus(cycle.myParticipationStatus).label })}
                 </Text>
               ) : null}
             </Card>
@@ -331,17 +351,17 @@ export default function GroupDetailScreen() {
           {/* Tous les tours versés - propriétaire */}
           {allTurnsPaid && isOwner ? (
             <Card variant="tinted">
-              <Text style={[styles.cardTitle, { color: colors.success }]}>Tous les tours sont versés</Text>
-              <Button title="Terminer le cycle" onPress={onComplete} loading={completeCycle.isPending} disabled={busy} style={{ marginTop: spacing.sm }} />
+              <Text style={[styles.cardTitle, { color: colors.success }]}>{t('groupAllTurnsPaidTitle')}</Text>
+              <Button title={t('groupCompleteCycle')} onPress={onComplete} loading={completeCycle.isPending} disabled={busy} style={{ marginTop: spacing.sm }} />
             </Card>
           ) : null}
           {cycle.status === 'COMPLETED' && isOwner ? (
             <Card variant="tinted">
-              <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Cycle terminé</Text>
+              <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>{t('groupCycleDoneTitle')}</Text>
               <Text style={[styles.muted, { color: colors.primaryDark }]}>
-                L’historique reste consultable. Prépare un nouveau cycle avec les mêmes membres.
+                {t('groupCycleDoneMsg')}
               </Text>
-              <Button title="Préparer un nouveau cycle" onPress={onNewCycle} loading={createNext.isPending} style={{ marginTop: spacing.sm }} />
+              <Button title={t('groupNewCycle')} onPress={onNewCycle} loading={createNext.isPending} style={{ marginTop: spacing.sm }} />
             </Card>
           ) : null}
         </>
@@ -350,49 +370,49 @@ export default function GroupDetailScreen() {
       {/* Actions du propriétaire */}
       {isOwner ? (
         <>
-          <SectionTitle>Gestion du groupe</SectionTitle>
+          <SectionTitle>{t('groupManagement')}</SectionTitle>
           <ListCard>
             <MenuRow
               icon="people-outline"
-              title="Têtes et ordre des tours"
-              subtitle={cycle && cycle.status === 'DRAFT' ? 'Attribuer les têtes, définir l’ordre' : 'Verrouillé après proposition'}
+              title={t('headsTitle')}
+              subtitle={cycle && cycle.status === 'DRAFT' ? t('groupHeadsSubtitleDraft') : t('groupHeadsSubtitleLocked')}
               onPress={() => router.push(`/groups/${groupId}/heads`)}
             />
             <MenuRow
               icon="mail-outline"
-              title="Inviter des membres"
-              subtitle="Partager un code ou un lien d’invitation"
+              title={t('inviteHeader')}
+              subtitle={t('groupInviteSubtitle')}
               onPress={() => router.push(`/groups/${groupId}/invite`)}
             />
             <MenuRow
               icon="megaphone-outline"
-              title="Annonces"
-              subtitle="Informer les membres"
+              title={t('annTitle')}
+              subtitle={t('groupAnnOwnerSubtitle')}
               onPress={() => router.push(`/groups/${groupId}/announcements`)}
             />
             <MenuRow
               icon="person-add-outline"
-              title="Membres"
-              subtitle="Liste, têtes et transfert de responsabilité"
+              title={t('membersTitle')}
+              subtitle={t('groupMembersOwnerSubtitle')}
               onPress={() => router.push(`/groups/${groupId}/members`)}
             />
             <MenuRow
               icon="time-outline"
-              title="Historique"
-              subtitle="Événements du groupe"
+              title={t('historyTitle')}
+              subtitle={t('groupHistorySubtitle')}
               onPress={() => router.push(`/groups/${groupId}/history`)}
             />
           </ListCard>
         </>
       ) : (
         <>
-          <SectionTitle>Le groupe</SectionTitle>
+          <SectionTitle>{t('groupSection')}</SectionTitle>
           <ListCard>
-            <MenuRow icon="megaphone-outline" title="Annonces" subtitle="Messages du responsable" onPress={() => router.push(`/groups/${groupId}/announcements`)} />
-            <MenuRow icon="people-outline" title="Membres" subtitle="Voir qui participe" onPress={() => router.push(`/groups/${groupId}/members`)} />
-            <MenuRow icon="time-outline" title="Historique" subtitle="Événements du groupe" onPress={() => router.push(`/groups/${groupId}/history`)} />
+            <MenuRow icon="megaphone-outline" title={t('annTitle')} subtitle={t('groupAnnMemberSubtitle')} onPress={() => router.push(`/groups/${groupId}/announcements`)} />
+            <MenuRow icon="people-outline" title={t('membersTitle')} subtitle={t('groupMembersMemberSubtitle')} onPress={() => router.push(`/groups/${groupId}/members`)} />
+            <MenuRow icon="time-outline" title={t('historyTitle')} subtitle={t('groupHistorySubtitle')} onPress={() => router.push(`/groups/${groupId}/history`)} />
             {cycle?.status !== 'ACTIVE' ? (
-              <MenuRow icon="exit-outline" title="Quitter le groupe" tone="danger" onPress={onLeave} />
+              <MenuRow icon="exit-outline" title={t('groupLeave')} tone="danger" onPress={onLeave} />
             ) : null}
           </ListCard>
         </>
@@ -400,18 +420,18 @@ export default function GroupDetailScreen() {
 
       {detail.cycles.length > 1 ? (
         <>
-          <SectionTitle>Cycles précédents</SectionTitle>
+          <SectionTitle>{t('groupPreviousCycles')}</SectionTitle>
           {detail.cycles
             .filter((c) => c.id !== cycle?.id)
             .map((c) => (
               <Pressable key={c.id} onPress={() => router.push(`/cycles/${c.id}/turns`)} style={({ pressed }) => pressed && { opacity: 0.9 }}>
                 <Card>
                   <View style={styles.rowBetween}>
-                    <Text style={styles.cardTitle}>Cycle {c.cycleNumber}</Text>
+                    <Text style={styles.cardTitle}>{t('groupCycleLabel', { number: c.cycleNumber })}</Text>
                     <Badge display={cycleStatus(c.status)} small />
                   </View>
                   <Text style={styles.muted}>
-                    {c.progress.paidTurns}/${c.progress.totalTurns} tours versés — {formatFcfa(c.amountPerHead)} / tête
+                    {t('groupPreviousMeta', { paid: c.progress.paidTurns, total: c.progress.totalTurns, amount: formatFcfa(c.amountPerHead) })}
                   </Text>
                 </Card>
               </Pressable>
@@ -419,7 +439,7 @@ export default function GroupDetailScreen() {
         </>
       ) : null}
 
-      {!isOwner && !cycle ? <Button title="Quitter le groupe" variant="danger" onPress={onLeave} /> : null}
+      {!isOwner && !cycle ? <Button title={t('groupLeave')} variant="danger" onPress={onLeave} /> : null}
 
       <ConfirmDialog
         visible={Boolean(dialogConfig)}

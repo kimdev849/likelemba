@@ -1,17 +1,19 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { Screen } from '@/components/layout';
 import { Button, Card, ErrorBanner, TextField } from '@/components/ui';
 import { authApi, type AuthIntent } from '@/services/api';
 import { errorCode, errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
+import { useT } from '@/i18n';
 import { colors, radius, shadow, spacing, typography } from '@/theme';
 import { normalizePhone } from '@/utils/phone';
 
 const PASSWORD_MIN = 8;
 
 export default function PhoneScreen() {
+  const t = useT();
   const router = useRouter();
   const status = useAuth((s) => s.status);
   const applySession = useAuth((s) => s.applySession);
@@ -42,7 +44,7 @@ export default function PhoneScreen() {
     setError(null);
     setErrorKey(null);
     if (!password) {
-      setError('Saisissez votre mot de passe.');
+      setError(t('authErrPasswordRequired'));
       return;
     }
     let normalized: string;
@@ -70,11 +72,11 @@ export default function PhoneScreen() {
     setError(null);
     setErrorKey(null);
     if (!firstName.trim() || !lastName.trim()) {
-      setError('Indiquez votre prénom et votre nom.');
+      setError(t('authErrNameRequired'));
       return;
     }
     if (password.length < PASSWORD_MIN) {
-      setError(`Le mot de passe doit contenir au moins ${PASSWORD_MIN} caractères.`);
+      setError(t('authErrPasswordShort', { min: PASSWORD_MIN }));
       return;
     }
     let normalized: string;
@@ -113,9 +115,12 @@ export default function PhoneScreen() {
   return (
     <Screen contentStyle={styles.container}>
       <View style={styles.brandBlock}>
-        <View style={styles.brandMark}>
-          <Text style={styles.brandMarkText}>L+</Text>
-        </View>
+        <Image
+          source={require('../../../assets/splash-icon.png')}
+          style={styles.brandLogo}
+          resizeMode="contain"
+          accessibilityLabel="LIKELEMBA+"
+        />
         <Text style={styles.brandName}>LIKELEMBA+</Text>
       </View>
 
@@ -132,18 +137,18 @@ export default function PhoneScreen() {
                 style={[styles.tab, active && styles.tabActive]}
               >
                 <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {value === 'LOGIN' ? 'Se connecter' : "S'inscrire"}
+                  {t(value === 'LOGIN' ? 'authTabLogin' : 'authTabSignup')}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
-        <Text style={styles.heading}>{isLogin ? 'Salut !' : 'Bienvenue !'}</Text>
+        <Text style={styles.heading}>{t(isLogin ? 'authHello' : 'authWelcome')}</Text>
         <ErrorBanner message={error} />
         {errorKey === 'PHONE_ALREADY_REGISTERED' ? (
           <Pressable onPress={() => switchIntent('LOGIN')} style={styles.switchHint}>
-            <Text style={styles.switchHintText}>Déjà un compte ? Connecte-toi</Text>
+            <Text style={styles.switchHintText}>{t('authAlreadyAccount')}</Text>
           </Pressable>
         ) : null}
 
@@ -151,8 +156,8 @@ export default function PhoneScreen() {
           <View style={styles.nameRow}>
             <View style={styles.nameField}>
               <TextField
-                label="Prénom"
-                placeholder="Ex. Paul"
+                label={t('firstName')}
+                placeholder={t('authFirstNamePlaceholder')}
                 value={firstName}
                 onChangeText={setFirstName}
                 autoCapitalize="words"
@@ -166,8 +171,8 @@ export default function PhoneScreen() {
             <View style={styles.nameField}>
               <TextField
                 ref={lastNameRef}
-                label="Nom"
-                placeholder="Ex. Mbo"
+                label={t('lastName')}
+                placeholder={t('authLastNamePlaceholder')}
                 value={lastName}
                 onChangeText={setLastName}
                 autoCapitalize="words"
@@ -181,7 +186,7 @@ export default function PhoneScreen() {
         ) : null}
 
         <TextField
-          label="Numéro de téléphone"
+          label={t('authPhoneLabel')}
           placeholder="06 123 45 67"
           keyboardType="phone-pad"
           autoComplete="tel"
@@ -200,8 +205,8 @@ export default function PhoneScreen() {
         />
 
         <TextField
-          label="Mot de passe"
-          placeholder={isLogin ? 'Votre mot de passe' : 'Au moins 8 caractères'}
+          label={t('authPasswordLabel')}
+          placeholder={t(isLogin ? 'authPasswordPlaceholderLogin' : 'authPasswordPlaceholderSignup')}
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
@@ -217,10 +222,10 @@ export default function PhoneScreen() {
         />
 
         <Text style={styles.smsNote}>
-          {isLogin ? 'Connexion rapide sans SMS.' : 'On t’enverra un code à 6 chiffres (mode démo).'}
+          {t(isLogin ? 'authLoginNote' : 'authSignupNote')}
         </Text>
         <Button
-          title={isLogin ? 'Se connecter' : 'Recevoir le code'}
+          title={t(isLogin ? 'authLoginButton' : 'authSignupButton')}
           onPress={() => void (isLogin ? login() : signup())}
           loading={loading}
           disabled={!canSubmit}
@@ -244,25 +249,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     marginBottom: spacing.xl,
   },
-  brandMark: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.xl,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xl,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  brandMarkText: {
-    color: colors.white,
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+  brandLogo: {
+    width: 96,
+    height: 96,
+    marginBottom: spacing.md,
   },
   brandName: {
     ...typography.display,

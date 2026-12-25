@@ -1,60 +1,49 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, logout, setSession, type AdminUser } from '../api';
-import { ErrorBanner, Field, InfoBanner } from '../components';
+import { ErrorBanner, Field } from '../components';
+
+type AuthResponse = {
+  data: { accessToken: string; refreshToken: string; user: AdminUser };
+};
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
-  const [devCode, setDevCode] = useState<string | null>(null);
-  const [expiresIn, setExpiresIn] = useState<number | null>(null);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
-  const sendOtp = async (e: FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api<{ data: { phone: string; expiresInSeconds: number; devCode?: string } }>('/auth/send-otp', {
-        method: 'POST',
-        body: { phone },
-        auth: false,
-      });
-      setPhone(res.data.phone);
-      setDevCode(res.data.devCode ?? null);
-      setExpiresIn(res.data.expiresInSeconds ?? null);
-      setStep('code');
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
+  const acceptSession = async (data: AuthResponse['data']) => {
+    const { accessToken, refreshToken, user } = data;
+    if (user.role !== 'ADMIN' || user.status !== 'ACTIVE') {
+      setSession({ accessToken, refreshToken, user });
+      await logout();
+      setError(
+        new Error(
+          user.role !== 'ADMIN'
+            ? "Ce compte n'est pas administrateur. L'accès au back-office est refusé."
+            : "Ce compte n'est pas actif. L'accès au back-office est refusé.",
+        ),
+      );
+      return;
     }
+    setSession({ accessToken, refreshToken, user });
+    navigate('/', { replace: true });
   };
 
-  const verifyOtp = async (e: FormEvent) => {
+  const login = async (e: FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     try {
-      const res = await api<{
-        data: { accessToken: string; refreshToken: string; user: AdminUser };
-      }>('/auth/verify-otp', {
+      const res = await api<AuthResponse>('/auth/login', {
         method: 'POST',
-        body: { phone, code },
+        body: { identifier: identifier.trim(), password },
         auth: false,
       });
-      const { accessToken, refreshToken, user } = res.data;
-      if (user.role !== 'ADMIN') {
-        setSession({ accessToken, refreshToken, user });
-        await logout();
-        setError(new Error("Ce compte n'est pas administrateur. L'accès au back-office est refusé."));
-        return;
-      }
-      setSession({ accessToken, refreshToken, user });
-      navigate('/', { replace: true });
+      await acceptSession(res.data);
     } catch (err) {
       setError(err);
     } finally {
@@ -64,73 +53,73 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <div className="login-card">
-        <div className="brand">
-          <span className="brand-mark">L+</span>
-          <div>
-            <h1>LIKELEMBA+</h1>
-            <p>Back-office administration</p>
+      <div className="login-shell">
+        <aside className="login-hero">
+          <div className="login-hero-brand">
+            <img className="brand-logo" src="/logo.png" alt="Logo LIKELEMBA+" width={48} height={48} />
+            <div>
+              <strong>LIKELEMBA+</strong>
+              <span>Administration</span>
+            </div>
           </div>
-        </div>
+          <div className="login-hero-copy">
+            <h2>Pilote la tontine, en toute clarté.</h2>
+            <p>Un espace unique pour suivre les membres, les groupes, les paiements et les versements de la plateforme.</p>
+          </div>
+          <ul className="login-hero-list">
+            {['Utilisateurs et groupes en temps réel', 'Paiements et versements suivis', 'Statistiques et journal d’audit'].map((item) => (
+              <li key={item}>
+                <span className="dot-check" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m5 12.5 4.5 4.5L19 7.5" />
+                  </svg>
+                </span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </aside>
 
-        <ErrorBanner error={error} />
+        <div className="login-card">
+          <div className="login-head">
+            <h1>Connexion</h1>
+            <p>Accède au back-office LIKELEMBA+.</p>
+          </div>
 
-        {step === 'phone' ? (
-          <form onSubmit={sendOtp} className="form">
+          <ErrorBanner error={error} />
+
+          <form onSubmit={login} className="form">
             <p className="hint">
-              Connecte-toi avec le numéro de téléphone d'un compte administrateur. Un code à 6 chiffres te sera envoyé.
+              Connecte-toi avec ton numéro de téléphone ou ton e-mail, et ton mot de passe. Aucun code SMS n'est demandé.
             </p>
-            <Field label="Numéro de téléphone">
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+242 06 123 45 67"
-                autoComplete="tel"
-                required
-                minLength={6}
-              />
-            </Field>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Envoi…' : 'Recevoir le code'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={verifyOtp} className="form">
-            <p className="hint">
-              Code envoyé au <strong>{phone}</strong>
-              {expiresIn ? ` (valable ${Math.round(expiresIn / 60)} min)` : ''}.
-            </p>
-            {devCode && <InfoBanner>Mode développement : ton code est {devCode}</InfoBanner>}
-            <Field label="Code de vérification">
+            <Field label="Numéro de téléphone ou e-mail">
               <input
                 type="text"
-                inputMode="numeric"
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                placeholder="123456"
-                autoComplete="one-time-code"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="+242 06 123 45 67 ou admin@exemple.com"
+                autoComplete="username"
                 required
-                minLength={6}
-                maxLength={6}
+                minLength={3}
               />
             </Field>
-            <button type="submit" className="btn btn-primary" disabled={loading || code.length !== 6}>
-              {loading ? 'Vérification…' : 'Se connecter'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-link"
-              onClick={() => {
-                setStep('phone');
-                setCode('');
-                setError(null);
-              }}
-            >
-              Changer de numéro
+            <Field label="Mot de passe">
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Ton mot de passe"
+                autoComplete="current-password"
+                required
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
+              {loading ? 'Connexion…' : 'Se connecter'}
             </button>
           </form>
-        )}
+
+          <p className="login-foot">Accès réservé aux administrateurs LIKELEMBA+.</p>
+        </div>
       </div>
     </div>
   );

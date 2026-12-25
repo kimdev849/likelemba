@@ -221,6 +221,302 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
   );
 
   // ---------------------------------------------------------------------------
+  // Statistics dashboard (real aggregated data, no fake values)
+  // ---------------------------------------------------------------------------
+  router.get(
+    '/stats',
+    validate({
+      query: z.object({
+        days: z.coerce.number().int().min(1).max(365).default(30),
+      }),
+    }),
+    asyncHandler(async (req, res) => {
+      const days = (req.query as any).days as number;
+      const windowSql = `created_at >= now() - ($1::int * interval '1 day')`;
+      const [
+        dayRows,
+        dailyUsers,
+        dailyGroups,
+        dailyPayments,
+        dailyPayouts,
+        dailyComplaints,
+        users,
+        groups,
+        membersActive,
+        cycles,
+        paymentsTotals,
+        payoutsTotals,
+        complaints,
+        paymentsByStatus,
+        paymentsByOperator,
+        payoutsByStatus,
+        groupsByStatus,
+        complaintsByCategory,
+        topGroups,
+        payingUsers,
+      ] = await Promise.all([
+        query<{ day: string }>(
+          db,
+          `SELECT to_char(d, 'YYYY-MM-DD') AS day
+           FROM generate_series((CURRENT_DATE - ($1::int - 1))::timestamp, CURRENT_DATE::timestamp, interval '1 day') AS d
+           ORDER BY d`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT to_char(created_at, 'YYYY-MM-DD') AS day, count(*)::int AS c
+           FROM users WHERE ${windowSql} GROUP BY 1`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT to_char(created_at, 'YYYY-MM-DD') AS day, count(*)::int AS c
+           FROM groups WHERE ${windowSql} GROUP BY 1`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT to_char(created_at, 'YYYY-MM-DD') AS day,
+             count(*)::int AS total,
+             count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+             COALESCE(sum(amount) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS collected,
+             COALESCE(sum(provider_fee + platform_fee) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS fees
+           FROM payments WHERE ${windowSql} GROUP BY 1`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT to_char(created_at, 'YYYY-MM-DD') AS day,
+             count(*)::int AS total,
+             count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+             COALESCE(sum(amount) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS paid_out,
+             COALESCE(sum(provider_fee) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS fees
+           FROM payouts WHERE ${windowSql} GROUP BY 1`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT to_char(created_at, 'YYYY-MM-DD') AS day, count(*)::int AS c
+           FROM complaints WHERE ${windowSql} GROUP BY 1`,
+          [days],
+        ),
+        queryOne<any>(
+          db,
+          `SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE status = 'ACTIVE')::int AS active,
+             count(*) FILTER (WHERE status = 'SUSPENDED')::int AS suspended,
+             count(*) FILTER (WHERE role = 'ADMIN')::int AS admins,
+             count(*) FILTER (WHERE ${windowSql})::int AS new_count
+           FROM users`,
+          [days],
+        ),
+        queryOne<any>(
+          db,
+          `SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE status = 'ACTIVE')::int AS active,
+             count(*) FILTER (WHERE status IN ('DRAFT','PENDING','READY'))::int AS preparing,
+             count(*) FILTER (WHERE status = 'COMPLETED')::int AS completed,
+             count(*) FILTER (WHERE status = 'SUSPENDED')::int AS suspended,
+             count(*) FILTER (WHERE ${windowSql})::int AS new_count
+           FROM groups`,
+          [days],
+        ),
+        queryOne<any>(db, `SELECT count(*)::int AS active FROM group_members WHERE status = 'ACTIVE'`),
+        queryOne<any>(db, `SELECT count(*)::int AS active FROM cycles WHERE status = 'ACTIVE'`),
+        queryOne<any>(
+          db,
+          `SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE status IN ('CREATED','INITIATED','PENDING'))::int AS pending,
+             count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+             count(*) FILTER (WHERE status IN ('FAILED','EXPIRED'))::int AS failed,
+             COALESCE(sum(amount) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS collected,
+             COALESCE(sum(provider_fee) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS provider_fees,
+             COALESCE(sum(platform_fee) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS commission,
+             COALESCE(sum(amount) FILTER (WHERE status IN ('CREATED','INITIATED','PENDING')), 0)::bigint AS pending_amount
+           FROM payments WHERE ${windowSql}`,
+          [days],
+        ),
+        queryOne<any>(
+          db,
+          `SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE status IN ('CREATED','INITIATED','PENDING','VERIFICATION_REQUIRED'))::int AS pending,
+             count(*) FILTER (WHERE status = 'SUCCEEDED')::int AS succeeded,
+             count(*) FILTER (WHERE status IN ('FAILED','EXPIRED'))::int AS failed,
+             COALESCE(sum(amount) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS paid_out,
+             COALESCE(sum(provider_fee) FILTER (WHERE status = 'SUCCEEDED'), 0)::bigint AS provider_fees,
+             COALESCE(sum(amount) FILTER (WHERE status IN ('CREATED','INITIATED','PENDING','VERIFICATION_REQUIRED')), 0)::bigint AS pending_amount
+           FROM payouts WHERE ${windowSql}`,
+          [days],
+        ),
+        queryOne<any>(
+          db,
+          `SELECT count(*)::int AS total,
+             count(*) FILTER (WHERE status IN ('NEW','IN_PROGRESS','WAITING_INFO'))::int AS open,
+             count(*) FILTER (WHERE status = 'RESOLVED')::int AS resolved,
+             count(*) FILTER (WHERE status = 'REJECTED')::int AS rejected,
+             count(*) FILTER (WHERE ${windowSql})::int AS new_count
+           FROM complaints`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT status AS key, count(*)::int AS count, COALESCE(sum(amount), 0)::bigint AS amount
+           FROM payments WHERE ${windowSql} GROUP BY status ORDER BY count DESC`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT operator AS key, count(*)::int AS count, COALESCE(sum(amount), 0)::bigint AS amount
+           FROM payments WHERE status = 'SUCCEEDED' AND ${windowSql} GROUP BY operator ORDER BY amount DESC`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT status AS key, count(*)::int AS count, COALESCE(sum(amount), 0)::bigint AS amount
+           FROM payouts WHERE ${windowSql} GROUP BY status ORDER BY count DESC`,
+          [days],
+        ),
+        query<any>(db, `SELECT status AS key, count(*)::int AS count FROM groups GROUP BY status ORDER BY count DESC`),
+        query<any>(
+          db,
+          `SELECT category AS key, count(*)::int AS count
+           FROM complaints WHERE ${windowSql} GROUP BY category ORDER BY count DESC`,
+          [days],
+        ),
+        query<any>(
+          db,
+          `SELECT g.id, g.name, g.status,
+             COALESCE(sum(p.amount) FILTER (WHERE p.status = 'SUCCEEDED'), 0)::bigint AS collected,
+             count(p.id) FILTER (WHERE p.status = 'SUCCEEDED')::int AS payments,
+             (SELECT COALESCE(sum(po.amount), 0)::bigint FROM payouts po
+               WHERE po.group_id = g.id AND po.status = 'SUCCEEDED'
+                 AND po.created_at >= now() - ($1::int * interval '1 day')) AS paid_out,
+             (SELECT count(*)::int FROM group_members gm WHERE gm.group_id = g.id AND gm.status = 'ACTIVE') AS members
+           FROM groups g JOIN payments p ON p.group_id = g.id
+           WHERE p.created_at >= now() - ($1::int * interval '1 day')
+           GROUP BY g.id, g.name, g.status ORDER BY collected DESC LIMIT 5`,
+          [days],
+        ),
+        queryOne<any>(
+          db,
+          `SELECT count(DISTINCT user_id)::int AS c FROM payments WHERE status = 'SUCCEEDED' AND ${windowSql}`,
+          [days],
+        ),
+      ]);
+
+      const userMap = new Map<string, number>(dailyUsers.rows.map((r: any) => [r.day, Number(r.c)]));
+      const groupMap = new Map<string, number>(dailyGroups.rows.map((r: any) => [r.day, Number(r.c)]));
+      const complaintMap = new Map<string, number>(dailyComplaints.rows.map((r: any) => [r.day, Number(r.c)]));
+      const paymentMap = new Map<string, any>(dailyPayments.rows.map((r: any) => [r.day, r]));
+      const payoutMap = new Map<string, any>(dailyPayouts.rows.map((r: any) => [r.day, r]));
+      const series = dayRows.rows.map((r: { day: string }) => {
+        const p = paymentMap.get(r.day);
+        const po = payoutMap.get(r.day);
+        return {
+          day: r.day,
+          newUsers: userMap.get(r.day) ?? 0,
+          newGroups: groupMap.get(r.day) ?? 0,
+          complaints: complaintMap.get(r.day) ?? 0,
+          payments: Number(p?.total ?? 0),
+          successfulPayments: Number(p?.succeeded ?? 0),
+          collected: Number(p?.collected ?? 0),
+          fees: Number(p?.fees ?? 0),
+          payouts: Number(po?.total ?? 0),
+          successfulPayouts: Number(po?.succeeded ?? 0),
+          paidOut: Number(po?.paid_out ?? 0),
+          payoutFees: Number(po?.fees ?? 0),
+        };
+      });
+
+      const succeededPayments = Number(paymentsTotals?.succeeded ?? 0);
+      const failedPayments = Number(paymentsTotals?.failed ?? 0);
+      const settled = succeededPayments + failedPayments;
+      const collected = Number(paymentsTotals?.collected ?? 0);
+      const providerFees = Number(paymentsTotals?.provider_fees ?? 0);
+      const commission = Number(paymentsTotals?.commission ?? 0);
+      const paidOut = Number(payoutsTotals?.paid_out ?? 0);
+
+      send(res, {
+        period: {
+          days,
+          from: series[0]?.day ?? null,
+          to: series[series.length - 1]?.day ?? null,
+        },
+        summary: {
+          currency: 'XAF',
+          users: {
+            total: users?.total ?? 0,
+            active: users?.active ?? 0,
+            suspended: users?.suspended ?? 0,
+            admins: users?.admins ?? 0,
+            new: users?.new_count ?? 0,
+            paying: payingUsers?.c ?? 0,
+          },
+          groups: {
+            total: groups?.total ?? 0,
+            active: groups?.active ?? 0,
+            preparing: groups?.preparing ?? 0,
+            completed: groups?.completed ?? 0,
+            suspended: groups?.suspended ?? 0,
+            new: groups?.new_count ?? 0,
+            activeCycles: cycles?.active ?? 0,
+            activeMembers: membersActive?.active ?? 0,
+          },
+          payments: {
+            total: paymentsTotals?.total ?? 0,
+            pending: paymentsTotals?.pending ?? 0,
+            succeeded: succeededPayments,
+            failed: failedPayments,
+            collected,
+            providerFees,
+            commission,
+            fees: providerFees + commission,
+            pendingAmount: Number(paymentsTotals?.pending_amount ?? 0),
+            successRate: settled > 0 ? Math.round((succeededPayments / settled) * 1000) / 10 : 0,
+          },
+          payouts: {
+            total: payoutsTotals?.total ?? 0,
+            pending: payoutsTotals?.pending ?? 0,
+            succeeded: payoutsTotals?.succeeded ?? 0,
+            failed: payoutsTotals?.failed ?? 0,
+            paidOut,
+            providerFees: Number(payoutsTotals?.provider_fees ?? 0),
+            pendingAmount: Number(payoutsTotals?.pending_amount ?? 0),
+          },
+          complaints: {
+            total: complaints?.total ?? 0,
+            open: complaints?.open ?? 0,
+            resolved: complaints?.resolved ?? 0,
+            rejected: complaints?.rejected ?? 0,
+            new: complaints?.new_count ?? 0,
+          },
+          net: {
+            collectedMinusPaidOut: collected - paidOut,
+            commission,
+          },
+        },
+        series,
+        breakdowns: {
+          paymentsByStatus: paymentsByStatus.rows.map((r: any) => ({ key: r.key, count: Number(r.count), amount: Number(r.amount) })),
+          paymentsByOperator: paymentsByOperator.rows.map((r: any) => ({ key: r.key, count: Number(r.count), amount: Number(r.amount) })),
+          payoutsByStatus: payoutsByStatus.rows.map((r: any) => ({ key: r.key, count: Number(r.count), amount: Number(r.amount) })),
+          groupsByStatus: groupsByStatus.rows.map((r: any) => ({ key: r.key, count: Number(r.count) })),
+          complaintsByCategory: complaintsByCategory.rows.map((r: any) => ({ key: r.key, count: Number(r.count) })),
+        },
+        topGroups: topGroups.rows.map((r: any) => ({
+          id: r.id,
+          name: r.name,
+          status: r.status,
+          collected: Number(r.collected),
+          paidOut: Number(r.paid_out),
+          payments: Number(r.payments),
+          members: Number(r.members),
+        })),
+      });
+    }),
+  );
+
+  // ---------------------------------------------------------------------------
   // Users
   // ---------------------------------------------------------------------------
   router.get(
@@ -239,7 +535,7 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
       const conds: string[] = [];
       if (q.search) {
         params.push(likeParam(q.search));
-        conds.push(`(u.phone ILIKE $${params.length} OR COALESCE(u.first_name, '') ILIKE $${params.length} OR COALESCE(u.last_name, '') ILIKE $${params.length})`);
+        conds.push(`(u.phone ILIKE $${params.length} OR COALESCE(u.email, '') ILIKE $${params.length} OR COALESCE(u.first_name, '') ILIKE $${params.length} OR COALESCE(u.last_name, '') ILIKE $${params.length})`);
       }
       if (q.status) {
         params.push(q.status);
@@ -363,14 +659,18 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
         .object({
           status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
           role: z.enum(['MEMBER', 'ADMIN']).optional(),
+          email: z.union([z.string().trim().max(120).email('Adresse e-mail invalide.'), z.null()]).optional(),
           reason: z.string().trim().max(500).optional(),
         })
-        .refine((v) => v.status !== undefined || v.role !== undefined, { message: 'Aucune modification fournie.' }),
+        .refine((v) => v.status !== undefined || v.role !== undefined || v.email !== undefined, {
+          message: 'Aucune modification fournie.',
+        }),
     }),
     asyncHandler(async (req, res) => {
       const auth = getAuthUser(req);
       const targetId = req.params.userId;
       const { status, role, reason } = req.body;
+      const emailPatch = req.body.email === undefined ? undefined : req.body.email === null ? null : String(req.body.email).trim().toLowerCase();
       if (targetId === auth.id && (status !== undefined || role !== undefined)) {
         throw badRequest('SELF_MODIFICATION_FORBIDDEN', 'Tu ne peux pas modifier ton propre statut ni ton propre rôle.');
       }
@@ -393,7 +693,22 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
         }
         const newStatus = status ?? target.status;
         const newRole = role ?? target.role;
-        await tx.query('UPDATE users SET status = $2, role = $3, updated_at = now() WHERE id = $1', [targetId, newStatus, newRole]);
+        const oldEmail = (target as { email?: string | null }).email ?? null;
+        const newEmail = emailPatch === undefined ? oldEmail : emailPatch;
+        if (emailPatch !== undefined && emailPatch !== null && emailPatch !== oldEmail) {
+          const taken = await queryOne<{ id: string }>(
+            tx,
+            'SELECT id FROM users WHERE lower(email) = $1 AND id <> $2',
+            [emailPatch, targetId],
+          );
+          if (taken) throw conflict('EMAIL_ALREADY_USED', 'Cette adresse e-mail est déjà utilisée par un autre compte.');
+        }
+        await tx.query('UPDATE users SET status = $2, role = $3, email = $4, updated_at = now() WHERE id = $1', [
+          targetId,
+          newStatus,
+          newRole,
+          newEmail,
+        ]);
         if (newStatus === 'SUSPENDED' && target.status !== 'SUSPENDED') {
           await tx.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [targetId]);
         }
@@ -402,8 +717,8 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
           action: 'ADMIN_USER_UPDATED',
           entityType: 'user',
           entityId: targetId,
-          oldValue: { status: target.status, role: target.role },
-          newValue: { status: newStatus, role: newRole },
+          oldValue: { status: target.status, role: target.role, email: oldEmail },
+          newValue: { status: newStatus, role: newRole, email: newEmail },
           reason: reason ?? null,
         });
         if (newStatus === 'SUSPENDED' && target.status !== 'SUSPENDED') {
@@ -412,6 +727,8 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
             type: 'SECURITY_ALERT',
             title: 'Compte suspendu',
             message: 'Ton compte LIKELEMBA+ a été suspendu. Contacte le support pour plus d’informations.',
+            titleEn: 'Account suspended',
+            messageEn: 'Your LIKELEMBA+ account has been suspended. Contact support for more information.',
             data: { status: 'SUSPENDED' },
           });
         }
@@ -1123,6 +1440,8 @@ export function createAdminRouter(deps: AppDeps, requireAuth: RequestHandler): R
             type: 'COMPLAINT_UPDATED',
             title: 'Mise à jour de ta réclamation',
             message: `Ta réclamation ${complaint.reference} est maintenant : ${newStatus}.${newResolution ? ` ${newResolution}` : ''}`,
+            titleEn: 'Your complaint was updated',
+            messageEn: `Your complaint ${complaint.reference} is now: ${newStatus}.${newResolution ? ` ${newResolution}` : ''}`,
             data: { complaintId: complaint.id },
             dedupeKey: `complaint:${complaint.id}:${newStatus}:${Date.now()}`,
           });

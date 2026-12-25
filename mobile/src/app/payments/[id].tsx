@@ -9,8 +9,10 @@ import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { formatDate, formatDateTime, formatFcfa, operatorLabel } from '@/utils/format';
 import { paymentStatus } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function PaymentDetailScreen() {
+  const t = useT();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const paymentId = String(id ?? '');
@@ -20,14 +22,14 @@ export default function PaymentDetailScreen() {
 
   if (paymentQuery.isLoading && !paymentQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Paiement" back />}>
+      <Screen scroll={false} header={<Header title={t('paymentTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (paymentQuery.isError && !paymentQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Paiement" back />}>
+      <Screen scroll={false} header={<Header title={t('paymentTitle')} back />}>
         <ErrorState message={errorMessage(paymentQuery.error)} onRetry={() => paymentQuery.refetch()} />
       </Screen>
     );
@@ -50,7 +52,7 @@ export default function PaymentDetailScreen() {
 
   return (
     <Screen
-      header={<Header title="Paiement" subtitle={payment.groupName ?? undefined} back />}
+      header={<Header title={t('paymentTitle')} subtitle={payment.groupName ?? undefined} back />}
       refreshControl={
         <RefreshControl
           refreshing={paymentQuery.isRefetching}
@@ -63,9 +65,9 @@ export default function PaymentDetailScreen() {
       }
       footer={
         isPending ? (
-          <Button title="Vérifier le statut" icon="refresh" onPress={onVerify} loading={verify.isPending} />
+          <Button title={t('paymentVerifyStatus')} icon="refresh" onPress={onVerify} loading={verify.isPending} />
         ) : isFailed ? (
-          <Button title="Retourner aux groupes" variant="outline" onPress={() => router.replace('/(tabs)/groups')} />
+          <Button title={t('paymentBackGroups')} variant="outline" onPress={() => router.replace('/(tabs)/groups')} />
         ) : undefined
       }
     >
@@ -86,48 +88,46 @@ export default function PaymentDetailScreen() {
         </View>
         <Text style={styles.amount}>{formatFcfa(payment.amount)}</Text>
         <Badge display={display} />
-        <Text style={styles.meta}>Référence {payment.reference}</Text>
+        <Text style={styles.meta}>{t('paymentReference', { ref: payment.reference })}</Text>
       </Card>
 
       {isPending ? (
         <InfoBanner
-          message="Paiement en attente de confirmation. Ne paie pas une deuxième fois. Vérifie le statut après avoir validé sur ton téléphone."
+          message={t('paymentPending')}
           tone="warning"
         />
       ) : null}
-      {isSuccess ? <InfoBanner message="Paiement confirmé par le prestataire. Tes cotisations sont à jour." tone="success" /> : null}
+      {isSuccess ? <InfoBanner message={t('paymentSuccess')} tone="success" /> : null}
       {isFailed ? (
         <InfoBanner
           message={
-            payment.status === 'EXPIRED'
-              ? 'La demande de paiement a expiré. Aucun montant n’a été confirmé. Tu peux réessayer.'
-              : 'Le paiement n’a pas abouti. Aucun montant n’a été confirmé. Tu peux réessayer.'
+            payment.status === 'EXPIRED' ? t('paymentExpired') : t('paymentFailed')
           }
           tone="warning"
         />
       ) : null}
 
       <Card>
-        <Text style={styles.cardTitle}>Détails</Text>
-        <KeyValue label="Statut" value={display.label} strong />
-        <KeyValue label="Groupe" value={payment.groupName ?? '—'} />
-        <KeyValue label="Opérateur" value={operatorLabel(payment.operator)} />
-        <KeyValue label="Numéro débité" value={payment.phoneMasked} tabular />
-        <KeyValue label="Date" value={formatDateTime(payment.createdAt)} tabular />
-        <KeyValue label="Cotisation" value={formatFcfa(payment.amount)} tabular />
-        <KeyValue label="Frais opérateur" value={formatFcfa(payment.providerFee)} tabular />
-        <KeyValue label="Commission LIKELEMBA+" value={formatFcfa(payment.platformFee)} tabular />
+        <Text style={styles.cardTitle}>{t('paymentDetails')}</Text>
+        <KeyValue label={t('paymentStatus')} value={display.label} strong />
+        <KeyValue label={t('paymentGroup')} value={payment.groupName ?? '—'} />
+        <KeyValue label={t('paymentOperator')} value={operatorLabel(payment.operator)} />
+        <KeyValue label={t('paymentPhoneDebited')} value={payment.phoneMasked} tabular />
+        <KeyValue label={t('paymentDate')} value={formatDateTime(payment.createdAt)} tabular />
+        <KeyValue label={t('paymentContribution')} value={formatFcfa(payment.amount)} tabular />
+        <KeyValue label={t('paymentProviderFee')} value={formatFcfa(payment.providerFee)} tabular />
+        <KeyValue label={t('paymentCommission')} value={formatFcfa(payment.platformFee)} tabular />
         <View style={styles.divider} />
-        <KeyValue label="Total débité" value={formatFcfa(payment.totalDebited)} strong tabular />
-        {payment.failureReason ? <KeyValue label="Motif d’échec" value={payment.failureReason} /> : null}
+        <KeyValue label={t('paymentTotalDebited')} value={formatFcfa(payment.totalDebited)} strong tabular />
+        {payment.failureReason ? <KeyValue label={t('paymentFailureReason')} value={payment.failureReason} /> : null}
       </Card>
 
       <Card>
-        <Text style={styles.cardTitle}>Cotisations couvertes</Text>
+        <Text style={styles.cardTitle}>{t('paymentCovered')}</Text>
         {payment.items.map((item, index) => (
           <View key={`${item.contributionId}-${index}`} style={[styles.itemRow, index > 0 && styles.itemBorder]}>
             <Text style={styles.itemLabel}>
-              Tour {item.periodNumber} — tête n°{item.headNumber} — {formatDate(item.dueDate)}
+              {t('paymentItemLabel', { turn: item.periodNumber, head: item.headNumber, date: formatDate(item.dueDate) })}
             </Text>
             <Text style={styles.itemAmount}>{formatFcfa(item.amount)}</Text>
           </View>
@@ -136,14 +136,14 @@ export default function PaymentDetailScreen() {
 
       {isSuccess ? (
         <Card variant="tinted">
-          <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Reçu de paiement</Text>
-          <KeyValue label="Application" value={payment.receipt.application} />
-          <KeyValue label="Référence" value={payment.receipt.reference} tabular />
+          <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>{t('paymentReceiptTitle')}</Text>
+          <KeyValue label={t('paymentApp')} value={payment.receipt.application} />
+          <KeyValue label={t('paymentRef')} value={payment.receipt.reference} tabular />
           {payment.receipt.providerReference ? (
-            <KeyValue label="Référence prestataire" value={payment.receipt.providerReference} tabular />
+            <KeyValue label={t('paymentProviderRef')} value={payment.receipt.providerReference} tabular />
           ) : null}
-          <KeyValue label="Date" value={formatDateTime(payment.receipt.date)} tabular />
-          <KeyValue label="Montant confirmé" value={formatFcfa(payment.receipt.amount)} strong tabular />
+          <KeyValue label={t('paymentDate')} value={formatDateTime(payment.receipt.date)} tabular />
+          <KeyValue label={t('paymentConfirmedAmount')} value={formatFcfa(payment.receipt.amount)} strong tabular />
         </Card>
       ) : null}
     </Screen>

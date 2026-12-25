@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radius, spacing, typography } from '@/theme';
 import { OfflineBanner } from '@/components/offline-banner';
+import { useT } from '@/i18n';
 
 type ScreenProps = {
   children: React.ReactNode;
@@ -128,12 +129,13 @@ export function Header({
   bordered?: boolean;
 }) {
   const router = useRouter();
+  const t = useT();
   return (
     <View style={[styles.header, bordered && styles.headerBordered]}>
       {back ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Retour"
+          accessibilityLabel={t('back')}
           hitSlop={8}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home'))}
           style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}

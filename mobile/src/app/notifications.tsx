@@ -8,6 +8,7 @@ import { useMarkAllNotificationsRead, useMarkNotificationRead, useNotifications 
 import { errorMessage } from '@/services/http';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDateTime } from '@/utils/format';
+import { useI18n, useT } from '@/i18n';
 import type { Notification } from '@/types/api';
 
 function iconFor(type: string): keyof typeof Ionicons.glyphMap {
@@ -21,6 +22,8 @@ function iconFor(type: string): keyof typeof Ionicons.glyphMap {
 }
 
 export default function NotificationsScreen() {
+  const t = useT();
+  const language = useI18n((s) => s.language);
   const router = useRouter();
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
@@ -36,14 +39,14 @@ export default function NotificationsScreen() {
 
   if (notifications.isLoading && !notifications.data) {
     return (
-      <Screen scroll={false} header={<Header title="Notifications" back />}>
+      <Screen scroll={false} header={<Header title={t('notifTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (notifications.isError && !notifications.data) {
     return (
-      <Screen scroll={false} header={<Header title="Notifications" back />}>
+      <Screen scroll={false} header={<Header title={t('notifTitle')} back />}>
         <ErrorState message={errorMessage(notifications.error)} onRetry={() => notifications.refetch()} />
       </Screen>
     );
@@ -55,12 +58,12 @@ export default function NotificationsScreen() {
     <Screen
       header={
         <Header
-          title="Notifications"
-          subtitle={unread > 0 ? `${unread} non lue${unread > 1 ? 's' : ''}` : 'Tout est à jour'}
+          title={t('notifTitle')}
+          subtitle={unread > 0 ? t(unread > 1 ? 'notifUnreadMany' : 'notifUnreadOne', { count: unread }) : t('notifAllUp')}
           back
           right={
             unread > 0 ? (
-              <Button title="Tout lire" size="sm" variant="ghost" onPress={() => markAll.mutate()} loading={markAll.isPending} />
+              <Button title={t('notifMarkAll')} size="sm" variant="ghost" onPress={() => markAll.mutate()} loading={markAll.isPending} />
             ) : undefined
           }
         />
@@ -80,8 +83,8 @@ export default function NotificationsScreen() {
         <Card variant="flat">
           <EmptyState
             icon="notifications-off-outline"
-            title="Aucune notification"
-            message="Tes alertes de cotisation, de paiement et de cagnotte apparaîtront ici."
+            title={t('notifEmptyTitle')}
+            message={t('notifEmptyMsg')}
           />
         </Card>
       ) : (
@@ -100,8 +103,12 @@ export default function NotificationsScreen() {
                 <Ionicons name={iconFor(n.type)} size={18} color={!n.readAt ? colors.primary : colors.textSecondary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.title, !n.readAt && { fontWeight: '700' }]}>{n.title}</Text>
-                <Text style={styles.message}>{n.message}</Text>
+                <Text style={[styles.title, !n.readAt && { fontWeight: '700' }]}>
+                  {language === 'en' ? n.titleEn ?? t('notifGenericTitle') : n.title}
+                </Text>
+                <Text style={styles.message}>
+                  {language === 'en' ? n.messageEn ?? t('notifGenericMessage') : n.message}
+                </Text>
                 <Text style={styles.date}>{formatDateTime(n.createdAt)}</Text>
               </View>
               {!n.readAt ? <View style={styles.dot} /> : null}

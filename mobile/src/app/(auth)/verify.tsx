@@ -1,16 +1,18 @@
 import React, { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, Header } from '@/components/layout';
 import { Button, Card, ErrorBanner, InfoBanner } from '@/components/ui';
 import { authApi } from '@/services/api';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
+import { useT } from '@/i18n';
 import { colors, radius, shadow, spacing, typography } from '@/theme';
 
 const OTP_LENGTH = 6;
 
 export default function VerifyScreen() {
+  const t = useT();
   const router = useRouter();
   const params = useLocalSearchParams<{ phone: string; devCode?: string }>();
   const phone = String(params.phone ?? '');
@@ -34,7 +36,7 @@ export default function VerifyScreen() {
     if (loading || !pendingSignup) return;
     const finalCode = (value ?? code).trim();
     if (!/^\d{6}$/.test(finalCode)) {
-      setError('Le code doit contenir 6 chiffres.');
+      setError(t('errCode6'));
       return;
     }
     setError(null);
@@ -64,7 +66,7 @@ export default function VerifyScreen() {
     try {
       const res = await authApi.sendOtp(phone, 'SIGNUP', pendingSignup.password);
       if (res.devCode) setDevCode(res.devCode);
-      setInfo('Un nouveau code a été envoyé.');
+      setInfo(t('verifyNewCodeSent'));
       setCode('');
       inputRef.current?.focus();
     } catch (e) {
@@ -75,20 +77,26 @@ export default function VerifyScreen() {
   };
 
   return (
-    <Screen header={<Header title="Vérification" back />}>
+    <Screen header={<Header title={t('verifyTitle')} back />}>
       <Card style={styles.card}>
-        <Text style={styles.title}>Bienvenue !</Text>
+        <Image
+          source={require('../../../assets/splash-icon.png')}
+          style={styles.logo}
+          resizeMode="contain"
+          accessibilityLabel="LIKELEMBA+"
+        />
+        <Text style={styles.title}>{t('verifyWelcome')}</Text>
         <Text style={styles.help}>
-          Code de vérification pour <Text style={styles.phone}>{phone}</Text>
+          {t('verifyHelp')} <Text style={styles.phone}>{phone}</Text>
         </Text>
 
         <ErrorBanner message={error} />
         {info ? <InfoBanner message={info} tone="success" /> : null}
-        {devCode ? <InfoBanner message={`Mode démo — Votre code est : ${devCode}`} tone="info" /> : null}
+        {devCode ? <InfoBanner message={t('verifyDemoCode', { code: devCode })} tone="info" /> : null}
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Saisir le code de vérification"
+          accessibilityLabel={t('verifyInputA11y')}
           onPress={() => inputRef.current?.focus()}
           style={styles.otpRow}
         >
@@ -127,7 +135,7 @@ export default function VerifyScreen() {
         </Pressable>
 
         <Button
-          title="Valider mon inscription"
+          title={t('verifySubmit')}
           onPress={() => void submit()}
           loading={loading}
           disabled={code.length !== OTP_LENGTH}
@@ -135,14 +143,14 @@ export default function VerifyScreen() {
 
         <View style={styles.secondaryActions}>
           <Button
-            title="Renvoyer le code"
+            title={t('verifyResend')}
             variant="ghost"
             size="sm"
             onPress={() => void resend()}
             loading={resending}
           />
           <Button
-            title="Modifier"
+            title={t('verifyEdit')}
             variant="ghost"
             size="sm"
             onPress={() => router.back()}
@@ -155,6 +163,7 @@ export default function VerifyScreen() {
 
 const styles = StyleSheet.create({
   card: { padding: spacing.xl, marginTop: spacing.md, borderRadius: radius.xl, backgroundColor: colors.surface, ...shadow.card },
+  logo: { width: 64, height: 64, alignSelf: 'center', marginBottom: spacing.md },
   title: { ...typography.heading, color: colors.text, marginBottom: spacing.xs },
   help: { ...typography.body, color: colors.textSecondary, marginBottom: spacing.lg },
   phone: { fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },

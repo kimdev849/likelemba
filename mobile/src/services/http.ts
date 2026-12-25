@@ -1,5 +1,6 @@
 import { API_URL } from '@/config/env';
 import { useNetwork } from '@/store/network';
+import { errorText, localeTag, t, useI18n } from '@/i18n';
 
 export class ApiError extends Error {
   status: number;
@@ -52,7 +53,7 @@ function buildUrl(path: string, query?: Record<string, QueryValue>): string {
 
 async function parseError(res: Response): Promise<ApiError> {
   let code = 'UNKNOWN_ERROR';
-  let message = 'Une erreur est survenue. Réessayez plus tard.';
+  let message = '';
   let details: unknown;
   let parsed = false;
   try {
@@ -67,26 +68,13 @@ async function parseError(res: Response): Promise<ApiError> {
     // ignore non-JSON error bodies (proxy pages, HTML 502/503...)
   }
   if (!parsed) {
-    // The backend did not send its JSON error: pick a message from the HTTP status.
-    if (res.status >= 500) {
-      code = 'SERVER_ERROR';
-      message = 'Le serveur est momentanément indisponible. Réessayez dans un instant.';
-    } else if (res.status === 401) {
-      code = 'UNAUTHORIZED';
-      message = 'Session expirée. Reconnectez-vous.';
-    } else if (res.status === 403) {
-      code = 'FORBIDDEN';
-      message = 'Accès refusé.';
-    } else if (res.status === 404) {
-      code = 'NOT_FOUND';
-      message = 'Service introuvable sur le serveur.';
-    } else if (res.status === 429) {
-      code = 'RATE_LIMITED';
-      message = 'Trop de tentatives. Réessayez dans quelques minutes.';
-    } else if (res.status === 400) {
-      code = 'BAD_REQUEST';
-      message = 'Demande invalide.';
-    }
+    // The backend did not send its JSON error: pick a code from the HTTP status.
+    if (res.status >= 500) code = 'SERVER_ERROR';
+    else if (res.status === 401) code = 'UNAUTHORIZED';
+    else if (res.status === 403) code = 'FORBIDDEN';
+    else if (res.status === 404) code = 'NOT_FOUND';
+    else if (res.status === 429) code = 'RATE_LIMITED';
+    else if (res.status === 400) code = 'BAD_REQUEST';
   }
   return new ApiError(res.status, code, message, details);
 }
@@ -98,7 +86,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const { method = 'GET', body, query, auth = true, signal } = options;
   const url = buildUrl(path, query);
   const doFetch = async (token: string | null) => {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'Accept-Language': localeTag(useI18n.getState().language),
+    };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (auth && token) headers.Authorization = `Bearer ${token}`;
 
@@ -126,7 +117,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     } catch (err) {
       if (timedOut) {
         useNetwork.getState().setOffline(true, 'server_unreachable');
-        throw new ApiError(0, 'TIMEOUT', 'Le serveur met trop de temps à répondre. Réessayez dans un instant.');
+        throw new ApiError(0, 'TIMEOUT', errorText('TIMEOUT') ?? t('errTimeout'));
       }
       throw err;
     } finally {
@@ -157,13 +148,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       // eslint-disable-next-line no-console
       console.warn(`[API] Requête impossible vers ${url}`, error);
     }
-    throw new ApiError(
-      0,
-      browserOffline ? 'OFFLINE' : 'NETWORK_ERROR',
-      browserOffline
-        ? 'Aucune connexion Internet. Vérifiez votre réseau et réessayez.'
-        : 'Impossible de joindre le serveur. Vérifiez votre réseau, puis réessayez.',
-    );
+    const networkCode = browserOffline ? 'OFFLINE' : 'NETWORK_ERROR';
+    throw new ApiError(0, networkCode, errorText(networkCode) ?? t('errNetwork'));
   }
 
   if (!res.ok) throw await parseError(res);
@@ -173,15 +159,19 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new ApiError(res.status, 'INVALID_RESPONSE', 'Réponse du serveur illisible.');
+    throw new ApiError(res.status, 'INVALID_RESPONSE', errorText('INVALID_RESPONSE') ?? t('errInvalidResponse'));
   }
 }
 
-/** Normalize any error into a user-readable French message. */
+/** Normalize any error into a user-readable message in the active language. */
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error && error.message) return error.message;
-  return 'Une erreur est survenue. Réessaie plus tard.';
+  if (error instanceof ApiError) {
+    // Use the localised message for the error code; never fall back to a raw
+    // server message that may be in the other language.
+    return errorText(error.code) ?? t('errGeneric');
+  }
+  // Never surface a raw (possibly other-language) JavaScript error message.
+  return t('errGeneric');
 }
 
 export function errorCode(error: unknown): string | null {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/layout';
@@ -70,7 +70,15 @@ export default function HomeScreen() {
           <Text style={styles.avatarText}>{initials}</Text>
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={styles.overline}>LIKELEMBA+</Text>
+          <View style={styles.brandRow}>
+            <Image
+              source={require('../../../assets/icon.png')}
+              style={styles.brandLogo}
+              resizeMode="contain"
+              accessibilityLabel="LIKELEMBA+"
+            />
+            <Text style={styles.overline}>LIKELEMBA+</Text>
+          </View>
           <Text style={styles.hello} numberOfLines={1}>
             {t('hello')}
             {user?.firstName ? `, ${user.firstName}` : ''}
@@ -287,6 +295,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { ...typography.captionStrong, color: colors.primaryDark },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  brandLogo: { width: 18, height: 18 },
   overline: { ...typography.overline, color: colors.textMuted },
   hello: { ...typography.heading, color: colors.text },
   bell: {

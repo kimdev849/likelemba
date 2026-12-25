@@ -8,8 +8,10 @@ import { useAddHeads, useDeleteHead, useGroup, useGroupHeads, useGroupMembers, u
 import { errorMessage } from '@/services/http';
 import { colors, radius, spacing, typography } from '@/theme';
 import { initiatorName } from '@/utils/format';
+import { useT } from '@/i18n';
 
 export default function HeadsScreen() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
   const groupQuery = useGroup(groupId);
@@ -71,47 +73,48 @@ export default function HeadsScreen() {
     setOrderedIds(next);
   };
 
-  const saveOrder = () => run(() => setOrder.mutateAsync({ mode: 'MANUAL', headIds: orderedIds }), 'Ordre des tours enregistré.');
+  const saveOrder = () => run(() => setOrder.mutateAsync({ mode: 'MANUAL', headIds: orderedIds }), t('headsOrderSavedToast'));
   const randomOrder = () => setConfirmRandom(true);
   const onDeleteHead = (headId: string, label: string) => setHeadToDelete({ headId, label });
 
   const onAddHead = () => {
     const memberId = selectedMember ?? membersQuery.data?.members.find((m) => m.userId === groupQuery.data?.group.owner?.id)?.id;
     if (!memberId) {
-      setError('Choisissez un membre.');
+      setError(t('headsChooseMember'));
       return;
     }
-    void run(() => addHeads.mutateAsync({ groupMemberId: memberId, count: 1 }), 'Une tête a été ajoutée.');
+    void run(() => addHeads.mutateAsync({ groupMemberId: memberId, count: 1 }), t('headsAdded'));
   };
 
   if (groupQuery.isLoading || headsQuery.isLoading) {
     return (
-      <Screen scroll={false} header={<Header title="Têtes et ordre" back />}>
+      <Screen scroll={false} header={<Header title={t('headsShortTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (groupQuery.isError || headsQuery.isError) {
     return (
-      <Screen scroll={false} header={<Header title="Têtes et ordre" back />}>
+      <Screen scroll={false} header={<Header title={t('headsShortTitle')} back />}>
         <ErrorState message={errorMessage(groupQuery.error ?? headsQuery.error)} onRetry={() => headsQuery.refetch()} />
       </Screen>
     );
   }
 
+  const totalHeads = headsQuery.data?.totalHeads ?? 0;
   return (
     <Screen
-      header={<Header title="Têtes et ordre des tours" subtitle={groupQuery.data?.group.name} back />}
+      header={<Header title={t('headsTitle')} subtitle={groupQuery.data?.group.name} back />}
       footer={
         isOwner && draft && orderedIds.length > 0 ? (
           <View style={styles.footerActions}>
             <Button
-              title={orderChanged ? 'Enregistrer l’ordre' : 'Ordre enregistré'}
+              title={orderChanged ? t('headsSaveOrder') : t('headsOrderSaved')}
               onPress={saveOrder}
               loading={setOrder.isPending}
               disabled={!orderChanged}
             />
-            <Button title="Tirer au sort l’ordre des tours" variant="outline" size="sm" onPress={randomOrder} />
+            <Button title={t('headsRandomBtn')} variant="outline" size="sm" onPress={randomOrder} />
           </View>
         ) : undefined
       }
@@ -119,19 +122,22 @@ export default function HeadsScreen() {
       <ErrorBanner message={error} />
       {info ? <InfoBanner message={info} tone="success" /> : null}
       <InfoBanner
-        message={`Total : ${headsQuery.data?.totalHeads ?? 0} tête${(headsQuery.data?.totalHeads ?? 0) > 1 ? 's' : ''} = ${headsQuery.data?.totalHeads ?? 0} tour${(headsQuery.data?.totalHeads ?? 0) > 1 ? 's' : ''}. Chaque tête reçoit la cagnotte à son tour.`}
+        message={t('headsTotalInfo', {
+          shares: t(totalHeads > 1 ? 'headPlural' : 'headSingular', { count: totalHeads }),
+          rounds: t(totalHeads > 1 ? 'roundPlural' : 'roundSingular', { count: totalHeads }),
+        })}
         tone="info"
       />
 
       {!draft ? (
-        <InfoBanner message="Le cycle est verrouillé : les têtes et l’ordre ne sont plus modifiables." tone="warning" />
+        <InfoBanner message={t('headsLocked')} tone="warning" />
       ) : null}
 
       {isOwner && draft ? (
         <>
-          <SectionTitle>Ajouter une tête</SectionTitle>
+          <SectionTitle>{t('headsAddSection')}</SectionTitle>
           <Card>
-            <Text style={styles.hint}>Sélectionne le membre qui reçoit une tête supplémentaire.</Text>
+            <Text style={styles.hint}>{t('headsAddHint')}</Text>
             {(membersQuery.data?.members ?? []).map((m) => {
               const active = selectedMember ? selectedMember === m.id : m.userId === groupQuery.data?.group.owner?.id;
               return (
@@ -143,23 +149,23 @@ export default function HeadsScreen() {
                   <Ionicons name={active ? 'radio-button-on' : 'radio-button-off'} size={18} color={active ? colors.primary : colors.textMuted} />
                   <Text style={styles.memberName}>
                     {initiatorName(m.firstName, m.lastName)}
-                    {m.userId === groupQuery.data?.group.owner?.id ? ' (toi)' : ''}
+                    {m.userId === groupQuery.data?.group.owner?.id ? t('membersYouSuffix') : ''}
                   </Text>
                   <Text style={styles.headsCount}>
-                    {m.headsCount} tête{m.headsCount > 1 ? 's' : ''}
+                    {t(m.headsCount > 1 ? 'headPlural' : 'headSingular', { count: m.headsCount })}
                   </Text>
                 </Pressable>
               );
             })}
-            <Button title="Ajouter une tête" icon="add" onPress={onAddHead} loading={addHeads.isPending} style={{ marginTop: spacing.sm }} />
+            <Button title={t('headsAddBtn')} icon="add" onPress={onAddHead} loading={addHeads.isPending} style={{ marginTop: spacing.sm }} />
           </Card>
         </>
       ) : null}
 
-      <SectionTitle>Ordre des bénéficiaires</SectionTitle>
+      <SectionTitle>{t('headsOrderSection')}</SectionTitle>
       {orderedIds.length === 0 ? (
         <Card variant="flat">
-          <EmptyState icon="list-outline" title="Aucune tête" message="Ajoute au moins une tête par membre avant de définir l’ordre." />
+          <EmptyState icon="list-outline" title={t('headsEmptyTitle')} message={t('headsEmptyMsg')} />
         </Card>
       ) : (
         orderedIds.map((headId, index) => {
@@ -175,8 +181,8 @@ export default function HeadsScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.memberName}>{label}</Text>
                   <Text style={styles.hint}>
-                    Tête n°{head.headNumber}
-                    {head.turnNumber != null ? ` — enregistrée au tour ${head.turnNumber}` : ' — non encore placée'}
+                    {t('headsHeadNo', { number: head.headNumber })}
+                    {head.turnNumber != null ? ` — ${t('headsTurnPlaced', { turn: head.turnNumber })}` : ` — ${t('headsNotPlaced')}`}
                   </Text>
                 </View>
                 {isOwner && draft ? (
@@ -186,7 +192,7 @@ export default function HeadsScreen() {
                       disabled={index === 0}
                       onPress={() => move(index, -1)}
                       style={styles.iconBtn}
-                      accessibilityLabel="Monter"
+                      accessibilityLabel={t('headsMoveUp')}
                     >
                       <Ionicons name="chevron-up" size={20} color={index === 0 ? colors.disabled : colors.text} />
                     </Pressable>
@@ -195,7 +201,7 @@ export default function HeadsScreen() {
                       disabled={index === orderedIds.length - 1}
                       onPress={() => move(index, 1)}
                       style={styles.iconBtn}
-                      accessibilityLabel="Descendre"
+                      accessibilityLabel={t('headsMoveDown')}
                     >
                       <Ionicons name="chevron-down" size={20} color={index === orderedIds.length - 1 ? colors.disabled : colors.text} />
                     </Pressable>
@@ -203,7 +209,7 @@ export default function HeadsScreen() {
                       hitSlop={6}
                       onPress={() => onDeleteHead(headId, label)}
                       style={styles.iconBtn}
-                      accessibilityLabel="Retirer"
+                      accessibilityLabel={t('headsRemoveA11y')}
                     >
                       <Ionicons name="trash-outline" size={18} color={colors.danger} />
                     </Pressable>
@@ -217,22 +223,22 @@ export default function HeadsScreen() {
 
       <ConfirmDialog
         visible={confirmRandom}
-        title="Tirage au sort"
-        message="L’ordre actuel sera remplacé par un tirage au sort aléatoire. Continuer ?"
-        confirmLabel="Tirer au sort"
+        title={t('headsRandomTitle')}
+        message={t('headsRandomMessage')}
+        confirmLabel={t('headsRandomConfirm')}
         loading={setOrder.isPending}
         onCancel={() => setConfirmRandom(false)}
         onConfirm={() => {
           setConfirmRandom(false);
-          void run(() => setOrder.mutateAsync({ mode: 'RANDOM' }), 'Nouvel ordre tiré au sort.');
+          void run(() => setOrder.mutateAsync({ mode: 'RANDOM' }), t('headsRandomDone'));
         }}
       />
 
       <ConfirmDialog
         visible={Boolean(headToDelete)}
-        title="Retirer la tête"
-        message={headToDelete ? `Retirer la tête de ${headToDelete.label} ?` : ''}
-        confirmLabel="Retirer"
+        title={t('headsRemoveTitle')}
+        message={headToDelete ? t('headsRemoveMessage', { name: headToDelete.label }) : ''}
+        confirmLabel={t('headsRemoveConfirm')}
         destructive
         loading={deleteHead.isPending}
         onCancel={() => setHeadToDelete(null)}
@@ -240,7 +246,7 @@ export default function HeadsScreen() {
           if (!headToDelete) return;
           const idToRemove = headToDelete.headId;
           setHeadToDelete(null);
-          void run(() => deleteHead.mutateAsync(idToRemove), 'Tête retirée.');
+          void run(() => deleteHead.mutateAsync(idToRemove), t('headsRemoved'));
         }}
       />
     </Screen>

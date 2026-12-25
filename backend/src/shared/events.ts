@@ -62,6 +62,9 @@ export type NotificationInput = {
   type: NotificationType;
   title: string;
   message: string;
+  /** English translation shown when the user's app language is English. */
+  titleEn?: string;
+  messageEn?: string;
   data?: Record<string, unknown>;
   dedupeKey?: string;
 };
@@ -85,11 +88,21 @@ export async function notify(q: Queryable, env: Env, input: NotificationInput): 
 
   const inserted = await query<{ id: string }>(
     q,
-    `INSERT INTO notifications (id, user_id, type, title, message, data, dedupe_key)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO notifications (id, user_id, type, title, message, title_en, message_en, data, dedupe_key)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      ON CONFLICT (dedupe_key) DO NOTHING
      RETURNING id`,
-    [newId(), input.userId, input.type, input.title, input.message, input.data ? JSON.stringify(input.data) : null, input.dedupeKey ?? null],
+    [
+      newId(),
+      input.userId,
+      input.type,
+      input.title,
+      input.message,
+      input.titleEn ?? null,
+      input.messageEn ?? null,
+      input.data ? JSON.stringify(input.data) : null,
+      input.dedupeKey ?? null,
+    ],
   );
   if (inserted.rows.length === 0) return; // already sent
   await sendPushToUser(q, env, input.userId, {
@@ -126,13 +139,15 @@ export async function addGroupEvent(
     actorId?: string | null;
     type: GroupEventType;
     message: string;
+    /** English translation shown when the app language is English. */
+    messageEn?: string;
     metadata?: Record<string, unknown>;
   },
 ): Promise<void> {
   await query(
     q,
-    `INSERT INTO group_events (id, group_id, cycle_id, actor_id, type, message, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+    `INSERT INTO group_events (id, group_id, cycle_id, actor_id, type, message, message_en, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       newId(),
       input.groupId,
@@ -140,6 +155,7 @@ export async function addGroupEvent(
       input.actorId ?? null,
       input.type,
       input.message,
+      input.messageEn ?? null,
       input.metadata ? JSON.stringify(input.metadata) : null,
     ],
   );

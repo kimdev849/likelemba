@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 export type AdminUser = {
   id: string;
   phone: string;
+  email: string | null;
   firstName: string | null;
   lastName: string | null;
   role: 'MEMBER' | 'ADMIN';

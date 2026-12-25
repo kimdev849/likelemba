@@ -4,19 +4,21 @@ import { Screen, Header } from '@/components/layout';
 import { ErrorBanner, ErrorState, InfoBanner, ListCard, LoadingState } from '@/components/ui';
 import { useNotificationPreferences, useUpdateNotificationPreferences } from '@/services/queries';
 import { errorMessage } from '@/services/http';
+import { useT, type TranslationKey } from '@/i18n';
 import { colors, spacing, typography } from '@/theme';
 import type { NotificationPreferences } from '@/types/api';
 
-const ITEMS: Array<{ key: keyof NotificationPreferences; title: string; subtitle: string }> = [
-  { key: 'reminders', title: 'Rappels de cotisation', subtitle: 'Échéances proches, retards et démarrage de cycle' },
-  { key: 'payments', title: 'Paiements', subtitle: 'Confirmation ou échec de tes paiements' },
-  { key: 'payouts', title: 'Cagnottes', subtitle: 'Collecte complète, versement en cours ou versé' },
-  { key: 'invitations', title: 'Invitations et groupes', subtitle: 'Invitations, nouveaux membres, validation de cycle' },
-  { key: 'announcements', title: 'Annonces', subtitle: 'Messages publiés par le responsable' },
-  { key: 'security', title: 'Sécurité', subtitle: 'Alertes de sécurité du compte (toujours actives)' },
+const ITEMS: Array<{ key: keyof NotificationPreferences; title: TranslationKey; subtitle: TranslationKey }> = [
+  { key: 'reminders', title: 'prefRemindersTitle', subtitle: 'prefRemindersSub' },
+  { key: 'payments', title: 'prefPaymentsTitle', subtitle: 'prefPaymentsSub' },
+  { key: 'payouts', title: 'prefPayoutsTitle', subtitle: 'prefPayoutsSub' },
+  { key: 'invitations', title: 'prefInvitationsTitle', subtitle: 'prefInvitationsSub' },
+  { key: 'announcements', title: 'prefAnnouncementsTitle', subtitle: 'prefAnnouncementsSub' },
+  { key: 'security', title: 'prefSecurityTitle', subtitle: 'prefSecuritySub' },
 ];
 
 export default function NotificationSettingsScreen() {
+  const t = useT();
   const query = useNotificationPreferences();
   const update = useUpdateNotificationPreferences();
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null);
@@ -28,14 +30,14 @@ export default function NotificationSettingsScreen() {
 
   if (query.isLoading && !query.data) {
     return (
-      <Screen scroll={false} header={<Header title="Notifications" back />}>
+      <Screen scroll={false} header={<Header title={t('notifPrefsHeader')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (query.isError && !query.data) {
     return (
-      <Screen scroll={false} header={<Header title="Notifications" back />}>
+      <Screen scroll={false} header={<Header title={t('notifPrefsHeader')} back />}>
         <ErrorState message={errorMessage(query.error)} onRetry={() => query.refetch()} />
       </Screen>
     );
@@ -56,15 +58,15 @@ export default function NotificationSettingsScreen() {
   };
 
   return (
-    <Screen header={<Header title="Notifications" subtitle="Préférences d’alertes" back />}>
+    <Screen header={<Header title={t('notifPrefsHeader')} subtitle={t('notifPrefsSubtitle')} back />}>
       <ErrorBanner message={error} />
-      <InfoBanner message="Les confirmations de paiement, de versement et les alertes de sécurité sont toujours envoyées." tone="info" />
+      <InfoBanner message={t('notifPrefsInfo')} tone="info" />
       <ListCard>
         {ITEMS.map((item) => (
           <View key={item.key} style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>{item.title}</Text>
-              <Text style={styles.subtitle}>{item.subtitle}</Text>
+              <Text style={styles.title}>{t(item.title)}</Text>
+              <Text style={styles.subtitle}>{t(item.subtitle)}</Text>
             </View>
             <Switch
               value={prefs ? prefs[item.key] : true}

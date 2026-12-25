@@ -415,6 +415,11 @@ export async function applyPaymentOutcome(db: Db, env: Env, paymentId: string, o
           newStatus === 'EXPIRED'
             ? 'Ta demande de paiement a expiré. Aucun montant n’a été confirmé. Tu peux réessayer.'
             : 'Le paiement n’a pas abouti. Tu peux vérifier le statut puis réessayer.',
+        titleEn: newStatus === 'EXPIRED' ? 'Payment expired' : 'Payment failed',
+        messageEn:
+          newStatus === 'EXPIRED'
+            ? 'Your payment request expired. No amount was confirmed. You can try again.'
+            : 'The payment did not go through. Check the status and try again.',
         data: { paymentId, groupId: payment.group_id },
         dedupeKey: `payment:${paymentId}:failed`,
       });
@@ -494,6 +499,8 @@ export async function applyPaymentOutcome(db: Db, env: Env, paymentId: string, o
             type: 'COLLECTION_COMPLETE',
             title: 'Collecte terminée pour ton tour',
             message: `La collecte du tour ${turn.turn_number} de « ${group?.name ?? 'ton groupe'} » est complète. Confirme ton numéro pour recevoir ta cagnotte.`,
+            titleEn: 'Collection completed for your round',
+            messageEn: `The collection for round ${turn.turn_number} in “${group?.name ?? 'your group'}” is complete. Confirm your number to receive your payout.`,
             data: { groupId: payment.group_id, payoutId, turnId: turn.id },
             dedupeKey: `payout:${payoutId}:collection-complete`,
           });
@@ -504,6 +511,7 @@ export async function applyPaymentOutcome(db: Db, env: Env, paymentId: string, o
           actorId: null,
           type: 'TURN_COLLECTION_COMPLETE',
           message: `Collecte complète pour le tour ${period.period_number}.`,
+          messageEn: `Collection complete for round ${period.period_number}.`,
           metadata: { turnId: turn.id, periodNumber: period.period_number },
         });
         await advanceTurn(tx, period.cycle_id, period.period_number);
@@ -516,6 +524,7 @@ export async function applyPaymentOutcome(db: Db, env: Env, paymentId: string, o
       actorId: payment.user_id,
       type: 'PAYMENT_CONFIRMED',
       message: `Paiement confirmé pour ${payer?.first_name ?? 'un membre'} (${Number(payment.amount).toLocaleString('fr-FR')} ${payment.currency}).`,
+      messageEn: `Payment confirmed for ${payer?.first_name ?? 'a member'} (${Number(payment.amount).toLocaleString('en-US')} ${payment.currency}).`,
       metadata: { paymentId, amount: Number(payment.amount) },
     });
     await notify(tx, env, {
@@ -523,6 +532,8 @@ export async function applyPaymentOutcome(db: Db, env: Env, paymentId: string, o
       type: 'PAYMENT_CONFIRMED',
       title: 'Paiement confirmé',
       message: `Ton paiement de ${Number(payment.amount).toLocaleString('fr-FR')} ${payment.currency} pour « ${group?.name ?? 'ton groupe'} » est confirmé.`,
+      titleEn: 'Payment confirmed',
+      messageEn: `Your payment of ${Number(payment.amount).toLocaleString('en-US')} ${payment.currency} for “${group?.name ?? 'your group'}” is confirmed.`,
       data: { paymentId, groupId: payment.group_id },
       dedupeKey: `payment:${paymentId}:succeeded`,
     });

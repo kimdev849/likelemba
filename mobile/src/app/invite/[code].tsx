@@ -10,8 +10,10 @@ import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDate, formatFcfa, frequencyLabel } from '@/utils/format';
+import { useT } from '@/i18n';
 
 export default function InvitationScreen() {
+  const t = useT();
   const router = useRouter();
   const { code } = useLocalSearchParams<{ code: string }>();
   const inviteCode = String(code ?? '');
@@ -24,11 +26,11 @@ export default function InvitationScreen() {
 
   if (authStatus !== 'authenticated') {
     return (
-      <Screen scroll={false} header={<Header title="Invitation" back />}>
+      <Screen scroll={false} header={<Header title={t('invitationTitle')} back />}>
         <Card style={{ marginTop: spacing.lg }}>
-          <Text style={styles.title}>Connecte-toi pour rejoindre le groupe</Text>
-          <Text style={styles.muted}>Utilise le même numéro de téléphone que celui invité, puis reviens sur ce lien.</Text>
-          <Button title="Se connecter" onPress={() => router.replace('/(auth)/phone')} style={{ marginTop: spacing.md }} />
+          <Text style={styles.title}>{t('invitationSignInTitle')}</Text>
+          <Text style={styles.muted}>{t('invitationSignInMsg')}</Text>
+          <Button title={t('invitationSignInBtn')} onPress={() => router.replace('/(auth)/phone')} style={{ marginTop: spacing.md }} />
         </Card>
       </Screen>
     );
@@ -36,14 +38,14 @@ export default function InvitationScreen() {
 
   if (preview.isLoading && !preview.data) {
     return (
-      <Screen scroll={false} header={<Header title="Invitation" back />}>
+      <Screen scroll={false} header={<Header title={t('invitationTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (preview.isError || !preview.data) {
     return (
-      <Screen scroll={false} header={<Header title="Invitation" back />}>
+      <Screen scroll={false} header={<Header title={t('invitationTitle')} back />}>
         <ErrorState message={errorMessage(preview.error)} onRetry={() => preview.refetch()} />
       </Screen>
     );
@@ -74,7 +76,7 @@ export default function InvitationScreen() {
   };
 
   return (
-    <Screen header={<Header title="Invitation" subtitle={`Code ${inv.code}`} back />}>
+    <Screen header={<Header title={t('invitationTitle')} subtitle={t('invitationCodeSub', { code: inv.code })} back />}>
       <ErrorBanner message={error} />
       <Card>
         <View style={styles.groupHead}>
@@ -84,7 +86,10 @@ export default function InvitationScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.title}>{inv.group.name}</Text>
             <Text style={styles.muted}>
-              Invité par {inv.group.ownerFirstName ?? 'le responsable'} — {inv.group.membersCount} membre{inv.group.membersCount > 1 ? 's' : ''}
+              {t('invitationInvitedBy', {
+                owner: inv.group.ownerFirstName ?? t('invitationOwnerFallback'),
+                members: t(inv.group.membersCount > 1 ? 'memberPlural' : 'memberSingular', { count: inv.group.membersCount }),
+              })}
             </Text>
           </View>
         </View>
@@ -93,21 +98,24 @@ export default function InvitationScreen() {
 
       {inv.conditions ? (
         <Card>
-          <Text style={styles.cardTitle}>Conditions du cycle</Text>
-          <KeyValue label="Montant par tête" value={formatFcfa(inv.conditions.amountPerHead)} strong tabular />
-          <KeyValue label="Fréquence" value={frequencyLabel(inv.conditions.frequency)} />
-          <KeyValue label="Date de début" value={formatDate(inv.conditions.startDate)} />
-          <KeyValue label="Têtes actuelles" value={String(inv.conditions.totalHeads)} tabular />
-          {inv.conditions.lateRule ? <KeyValue label="Règle de retard" value={inv.conditions.lateRule} /> : null}
+          <Text style={styles.cardTitle}>{t('invitationConditions')}</Text>
+          <KeyValue label={t('invitationAmountPerHead')} value={formatFcfa(inv.conditions.amountPerHead)} strong tabular />
+          <KeyValue label={t('invitationFrequency')} value={frequencyLabel(inv.conditions.frequency)} />
+          <KeyValue label={t('invitationStartDate')} value={formatDate(inv.conditions.startDate)} />
+          <KeyValue label={t('invitationTotalHeads')} value={String(inv.conditions.totalHeads)} tabular />
+          {inv.conditions.lateRule ? <KeyValue label={t('invitationLateRule')} value={inv.conditions.lateRule} /> : null}
         </Card>
       ) : null}
 
       {inv.members.length > 0 ? (
         <Card>
-          <Text style={styles.cardTitle}>Membres</Text>
+          <Text style={styles.cardTitle}>{t('invitationMembers')}</Text>
           {inv.members.map((m, index) => (
             <Text key={index} style={styles.muted}>
-              {m.firstName ?? 'Membre'} — {m.heads} tête{m.heads > 1 ? 's' : ''}
+              {t('invitationMemberLine', {
+                name: m.firstName ?? t('memberFallback'),
+                heads: t(m.heads > 1 ? 'headPlural' : 'headSingular', { count: m.heads }),
+              })}
             </Text>
           ))}
         </Card>
@@ -115,10 +123,13 @@ export default function InvitationScreen() {
 
       {inv.turnOrder.length > 0 ? (
         <Card>
-          <Text style={styles.cardTitle}>Ordre des tours</Text>
-          {inv.turnOrder.map((t) => (
-            <Text key={t.turnNumber} style={styles.muted}>
-              Tour {t.turnNumber} : {t.beneficiaryFirstName ?? ''} {t.beneficiaryLastName ?? ''}
+          <Text style={styles.cardTitle}>{t('invitationTurnOrder')}</Text>
+          {inv.turnOrder.map((turn) => (
+            <Text key={turn.turnNumber} style={styles.muted}>
+              {t('invitationTurnLine', {
+                turn: turn.turnNumber,
+                name: `${turn.beneficiaryFirstName ?? ''} ${turn.beneficiaryLastName ?? ''}`.trim(),
+              })}
             </Text>
           ))}
         </Card>
@@ -128,21 +139,21 @@ export default function InvitationScreen() {
         <InfoBanner
           message={
             inv.alreadyMember
-              ? 'Tu es déjà membre de ce groupe.'
+              ? t('invitationAlreadyMember')
               : inv.status === 'EXPIRED'
-                ? 'Cette invitation a expiré. Demande un nouveau code au responsable.'
-                : 'Cette invitation n’est plus utilisable.'
+                ? t('invitationExpired')
+                : t('invitationUnusable')
           }
           tone="warning"
         />
       ) : (
         <Card>
-          <Text style={styles.cardTitle}>Nombre de têtes</Text>
-          <Text style={styles.muted}>Une tête correspond à une cotisation par échéance et à un tour pour recevoir la cagnotte.</Text>
+          <Text style={styles.cardTitle}>{t('invitationHeadsTitle')}</Text>
+          <Text style={styles.muted}>{t('invitationHeadsHelp')}</Text>
           <View style={styles.stepperRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Retirer une tête"
+              accessibilityLabel={t('invitationRemoveHead')}
               onPress={() => setHeadCount((n) => Math.max(1, n - 1))}
               style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.75 }]}
             >
@@ -151,7 +162,7 @@ export default function InvitationScreen() {
             <Text style={styles.headCount}>{headCount}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Ajouter une tête"
+              accessibilityLabel={t('invitationAddHead')}
               onPress={() => setHeadCount((n) => Math.min(10, n + 1))}
               style={({ pressed }) => [styles.stepBtn, pressed && { opacity: 0.75 }]}
             >
@@ -160,11 +171,11 @@ export default function InvitationScreen() {
           </View>
           {inv.conditions ? (
             <Text style={styles.estimate}>
-              Cotisation par échéance : {formatFcfa(inv.conditions.amountPerHead * headCount)}
+              {t('invitationEstimate', { amount: formatFcfa(inv.conditions.amountPerHead * headCount) })}
             </Text>
           ) : null}
-          <Button title="Rejoindre le groupe" onPress={onAccept} loading={accept.isPending} style={{ marginTop: spacing.md }} />
-          <Button title="Refuser l’invitation" variant="ghost" onPress={onDecline} loading={declining} style={{ marginTop: spacing.xs }} />
+          <Button title={t('invitationJoin')} onPress={onAccept} loading={accept.isPending} style={{ marginTop: spacing.md }} />
+          <Button title={t('invitationDecline')} variant="ghost" onPress={onDecline} loading={declining} style={{ marginTop: spacing.xs }} />
         </Card>
       )}
     </Screen>

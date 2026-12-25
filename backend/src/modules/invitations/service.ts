@@ -197,6 +197,7 @@ export async function acceptInvitation(
       actorId: input.userId,
       type: 'MEMBER_JOINED',
       message: 'Un nouveau membre a rejoint le groupe.',
+      messageEn: 'A new member joined the group.',
     });
     await writeAudit(tx, {
       actorId: input.userId,
@@ -211,6 +212,8 @@ export async function acceptInvitation(
       type: 'INVITATION_ACCEPTED',
       title: 'Invitation acceptée',
       message: `${user?.first_name ?? 'Un membre'} a rejoint « ${group.name} ».`,
+      titleEn: 'Invitation accepted',
+      messageEn: `${user?.first_name ?? 'A member'} joined “${group.name}”.`,
       data: { groupId: group.id },
     });
     return {

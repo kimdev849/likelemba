@@ -6,9 +6,11 @@ import { Button, Card, ErrorBanner, TextField } from '@/components/ui';
 import { usersApi } from '@/services/api';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
+import { useT } from '@/i18n';
 import { colors, spacing, typography } from '@/theme';
 
 export default function ProfileSetupScreen() {
+  const t = useT();
   const router = useRouter();
   const status = useAuth((s) => s.status);
   const user = useAuth((s) => s.user);
@@ -24,7 +26,7 @@ export default function ProfileSetupScreen() {
   const submit = async () => {
     if (loading) return;
     if (firstName.trim().length < 1 || lastName.trim().length < 1) {
-      setError('Indique ton prénom et ton nom.');
+      setError(t('profileSetupErrName'));
       return;
     }
     setError(null);
@@ -41,14 +43,14 @@ export default function ProfileSetupScreen() {
   };
 
   return (
-    <Screen header={<Header title="Ton profil" back />}>
+    <Screen header={<Header title={t('profileSetupHeader')} back />}>
       <Card style={styles.card}>
-        <Text style={styles.title}>Ton identité</Text>
-        <Text style={styles.help}>Les membres de tes groupes pourront te voir.</Text>
+        <Text style={styles.title}>{t('profileSetupTitle')}</Text>
+        <Text style={styles.help}>{t('profileSetupHelp')}</Text>
         <ErrorBanner message={error} />
         <TextField
-          label="Prénom"
-          placeholder="Ex. Paul"
+          label={t('firstName')}
+          placeholder={t('authFirstNamePlaceholder')}
           value={firstName}
           onChangeText={setFirstName}
           autoCapitalize="words"
@@ -59,8 +61,8 @@ export default function ProfileSetupScreen() {
         />
         <TextField
           ref={lastNameRef}
-          label="Nom"
-          placeholder="Ex. Mbo"
+          label={t('lastName')}
+          placeholder={t('authLastNamePlaceholder')}
           value={lastName}
           onChangeText={setLastName}
           autoCapitalize="words"
@@ -72,7 +74,7 @@ export default function ProfileSetupScreen() {
           maxLength={60}
         />
         <Button
-          title="Enregistrer"
+          title={t('save')}
           onPress={submit}
           loading={loading}
           disabled={!firstName.trim() || !lastName.trim()}

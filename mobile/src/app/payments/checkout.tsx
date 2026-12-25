@@ -10,10 +10,12 @@ import { colors, radius, spacing, typography } from '@/theme';
 import type { Operator } from '@/types/api';
 import { formatFcfa, operatorLabel } from '@/utils/format';
 import { detectOperator, normalizePhone } from '@/utils/phone';
+import { useT } from '@/i18n';
 
 const OPERATORS: Operator[] = ['MTN_MOMO', 'AIRTEL_MONEY'];
 
 export default function CheckoutScreen() {
+  const t = useT();
   const router = useRouter();
   const params = useLocalSearchParams<{ contributionIds?: string; groupId?: string }>();
   const contributionIds = useMemo(
@@ -34,8 +36,8 @@ export default function CheckoutScreen() {
 
   if (contributionIds.length === 0) {
     return (
-      <Screen scroll={false} header={<Header title="Paiement" back />}>
-        <ErrorBanner message="Aucune cotisation sélectionnée." />
+      <Screen scroll={false} header={<Header title={t('paymentTitle')} back />}>
+        <ErrorBanner message={t('checkoutNoContribution')} />
       </Screen>
     );
   }
@@ -45,7 +47,7 @@ export default function CheckoutScreen() {
     let payloadPhone: string | undefined;
     if (!selectedMethodId) {
       if (!phone.trim()) {
-        setError('Indique le numéro Mobile Money à débiter, ou choisis un numéro vérifié.');
+        setError(t('checkoutErrPhone'));
         return;
       }
       try {
@@ -79,47 +81,54 @@ export default function CheckoutScreen() {
 
   return (
     <Screen
-      header={<Header title="Paiement de cotisation" subtitle={q?.groupName ?? undefined} back />}
+      header={<Header title={t('checkoutHeader')} subtitle={q?.groupName ?? undefined} back />}
       footer={
         <View>
           <Button
-            title={q ? `Payer ${formatFcfa(q.totalDebited)}` : 'Payer'}
+            title={q ? t('checkoutPayAmount', { amount: formatFcfa(q.totalDebited) }) : t('pay')}
             icon="card-outline"
             onPress={submit}
             loading={initiate.isPending}
             disabled={!q || quote.isLoading}
           />
           <Text style={styles.footerNote}>
-            Demande envoyée à {operatorLabel(operator)}. Confirmation requise sur ton téléphone.
+            {t('checkoutFooterNote', { operator: operatorLabel(operator) })}
           </Text>
         </View>
       }
     >
       <ErrorBanner message={error} />
       <InfoBanner
-        message="Aucun montant n’est confirmé avant la réponse du prestataire Mobile Money. Un paiement en attente ne doit pas être relancé."
+        message={t('checkoutInfo')}
         tone="info"
       />
 
       <Card>
-        <Text style={styles.cardTitle}>Récapitulatif</Text>
+        <Text style={styles.cardTitle}>{t('checkoutSummary')}</Text>
         {quote.isLoading ? (
-          <LoadingState label="Calcul du montant…" />
+          <LoadingState label={t('checkoutCalc')} />
         ) : quote.isError ? (
           <ErrorBanner message={errorMessage(quote.error)} />
         ) : q ? (
           <>
-            <KeyValue label={`Cotisation (${q.headsCount} tête${q.headsCount > 1 ? 's' : ''})`} value={formatFcfa(q.amount)} strong tabular />
-            <KeyValue label="Frais opérateur" value={formatFcfa(q.providerFee)} tabular />
-            <KeyValue label="Commission LIKELEMBA+" value={q.commissionEnabled ? formatFcfa(q.platformFee) : 'Désactivée (0 FCFA)'} tabular />
+            <KeyValue
+              label={t('checkoutContributionHeads', {
+                heads: t(q.headsCount > 1 ? 'headPlural' : 'headSingular', { count: q.headsCount }),
+              })}
+              value={formatFcfa(q.amount)}
+              strong
+              tabular
+            />
+            <KeyValue label={t('paymentProviderFee')} value={formatFcfa(q.providerFee)} tabular />
+            <KeyValue label={t('paymentCommission')} value={q.commissionEnabled ? formatFcfa(q.platformFee) : t('checkoutFeeDisabled')} tabular />
             <View style={styles.divider} />
-            <KeyValue label="Total à débiter" value={formatFcfa(q.totalDebited)} strong tabular />
+            <KeyValue label={t('checkoutTotal')} value={formatFcfa(q.totalDebited)} strong tabular />
           </>
         ) : null}
       </Card>
 
       <Card>
-        <Text style={styles.cardTitle}>Opérateur Mobile Money</Text>
+        <Text style={styles.cardTitle}>{t('checkoutOperatorTitle')}</Text>
         <View style={styles.operatorRow}>
           {OPERATORS.map((op) => {
             const active = operator === op;
@@ -147,7 +156,7 @@ export default function CheckoutScreen() {
           })}
         </View>
 
-        <Text style={[styles.cardTitle, { marginTop: spacing.lg }]}>Numéro à débiter</Text>
+        <Text style={[styles.cardTitle, { marginTop: spacing.lg }]}>{t('checkoutDebitTitle')}</Text>
         {verifiedMethods.length > 0 ? (
           <View style={styles.methodsWrap}>
             {verifiedMethods.map((m) => {
@@ -163,7 +172,7 @@ export default function CheckoutScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.methodPhone}>{m.phone}</Text>
                     <Text style={styles.methodMeta}>
-                      Numéro vérifié{m.isDefault ? ' — par défaut' : ''}
+                      {t('checkoutVerified')}{m.isDefault ? t('checkoutDefault') : ''}
                     </Text>
                   </View>
                   <Ionicons
@@ -192,7 +201,7 @@ export default function CheckoutScreen() {
                 // ignore while typing
               }
             }}
-            hint="Tu peux aussi enregistrer un numéro vérifié dans Profil > Moyens de paiement."
+            hint={t('checkoutPhoneHint')}
             editable={!initiate.isPending}
           />
         ) : null}

@@ -346,7 +346,9 @@ export type Notification = {
   id: string;
   type: string;
   title: string;
+  titleEn?: string | null;
   message: string;
+  messageEn?: string | null;
   data: Record<string, unknown> | null;
   readAt: string | null;
   createdAt: string;
@@ -369,6 +371,7 @@ export type GroupEvent = {
   actorFirstName: string | null;
   type: string;
   message: string;
+  messageEn?: string | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
 };

@@ -1,95 +1,99 @@
 import { colors } from '@/theme';
+import { t, type TranslationKey } from '@/i18n';
 
 export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral';
 
 export type StatusDisplay = { label: string; tone: StatusTone };
 
-const GROUP_STATUS: Record<string, StatusDisplay> = {
-  DRAFT: { label: 'Brouillon', tone: 'neutral' },
-  PENDING: { label: 'En préparation', tone: 'info' },
-  READY: { label: 'Prêt à démarrer', tone: 'warning' },
-  ACTIVE: { label: 'Actif', tone: 'success' },
-  SUSPENDED: { label: 'Suspendu', tone: 'danger' },
-  COMPLETED: { label: 'Terminé', tone: 'info' },
-  ARCHIVED: { label: 'Archivé', tone: 'neutral' },
+type StatusEntry = { key: TranslationKey; tone: StatusTone };
+
+const GROUP_STATUS: Record<string, StatusEntry> = {
+  DRAFT: { key: 'stGroupDRAFT', tone: 'neutral' },
+  PENDING: { key: 'stGroupPENDING', tone: 'info' },
+  READY: { key: 'stGroupREADY', tone: 'warning' },
+  ACTIVE: { key: 'stGroupACTIVE', tone: 'success' },
+  SUSPENDED: { key: 'stGroupSUSPENDED', tone: 'danger' },
+  COMPLETED: { key: 'stGroupCOMPLETED', tone: 'info' },
+  ARCHIVED: { key: 'stGroupARCHIVED', tone: 'neutral' },
 };
 
-const CYCLE_STATUS: Record<string, StatusDisplay> = {
-  DRAFT: { label: 'Brouillon', tone: 'neutral' },
-  PENDING_VALIDATION: { label: 'À valider', tone: 'warning' },
-  READY: { label: 'Prêt à démarrer', tone: 'warning' },
-  ACTIVE: { label: 'En cours', tone: 'success' },
-  COMPLETED: { label: 'Terminé', tone: 'info' },
-  CANCELLED: { label: 'Annulé', tone: 'neutral' },
+const CYCLE_STATUS: Record<string, StatusEntry> = {
+  DRAFT: { key: 'stCycleDRAFT', tone: 'neutral' },
+  PENDING_VALIDATION: { key: 'stCyclePENDING_VALIDATION', tone: 'warning' },
+  READY: { key: 'stCycleREADY', tone: 'warning' },
+  ACTIVE: { key: 'stCycleACTIVE', tone: 'success' },
+  COMPLETED: { key: 'stCycleCOMPLETED', tone: 'info' },
+  CANCELLED: { key: 'stCycleCANCELLED', tone: 'neutral' },
 };
 
-const TURN_STATUS: Record<string, StatusDisplay> = {
-  UPCOMING: { label: 'À venir', tone: 'neutral' },
-  IN_PROGRESS: { label: 'Tour en cours', tone: 'info' },
-  CONTRIBUTIONS_COMPLETE: { label: 'Collecte complète', tone: 'warning' },
-  PAYOUT_PENDING: { label: 'Versement en cours', tone: 'warning' },
-  PAID: { label: 'Versé', tone: 'success' },
-  DISPUTED: { label: 'En litige', tone: 'danger' },
-  CANCELLED: { label: 'Annulé', tone: 'neutral' },
+const TURN_STATUS: Record<string, StatusEntry> = {
+  UPCOMING: { key: 'stTurnUPCOMING', tone: 'neutral' },
+  IN_PROGRESS: { key: 'stTurnIN_PROGRESS', tone: 'info' },
+  CONTRIBUTIONS_COMPLETE: { key: 'stTurnCONTRIBUTIONS_COMPLETE', tone: 'warning' },
+  PAYOUT_PENDING: { key: 'stTurnPAYOUT_PENDING', tone: 'warning' },
+  PAID: { key: 'stTurnPAID', tone: 'success' },
+  DISPUTED: { key: 'stTurnDISPUTED', tone: 'danger' },
+  CANCELLED: { key: 'stTurnCANCELLED', tone: 'neutral' },
 };
 
-const CONTRIBUTION_STATUS: Record<string, StatusDisplay> = {
-  TO_PAY: { label: 'À payer', tone: 'warning' },
-  PENDING: { label: 'En attente de confirmation', tone: 'info' },
-  PARTIALLY_PAID: { label: 'Partiellement payé', tone: 'warning' },
-  PAID: { label: 'Payé', tone: 'success' },
-  LATE: { label: 'En retard', tone: 'danger' },
-  FAILED: { label: 'Échoué', tone: 'danger' },
-  CANCELLED: { label: 'Annulé', tone: 'neutral' },
+const CONTRIBUTION_STATUS: Record<string, StatusEntry> = {
+  TO_PAY: { key: 'stContributionTO_PAY', tone: 'warning' },
+  PENDING: { key: 'stContributionPENDING', tone: 'info' },
+  PARTIALLY_PAID: { key: 'stContributionPARTIALLY_PAID', tone: 'warning' },
+  PAID: { key: 'stContributionPAID', tone: 'success' },
+  LATE: { key: 'stContributionLATE', tone: 'danger' },
+  FAILED: { key: 'stContributionFAILED', tone: 'danger' },
+  CANCELLED: { key: 'stContributionCANCELLED', tone: 'neutral' },
 };
 
-const PAYMENT_STATUS: Record<string, StatusDisplay> = {
-  CREATED: { label: 'Créé', tone: 'info' },
-  INITIATED: { label: 'Initié', tone: 'info' },
-  PENDING: { label: 'En attente de confirmation', tone: 'warning' },
-  SUCCEEDED: { label: 'Confirmé', tone: 'success' },
-  FAILED: { label: 'Échoué', tone: 'danger' },
-  EXPIRED: { label: 'Expiré', tone: 'danger' },
-  REVERSED: { label: 'Annulé', tone: 'danger' },
-  REFUND_PENDING: { label: 'Remboursement en cours', tone: 'warning' },
-  REFUNDED: { label: 'Remboursé', tone: 'info' },
+const PAYMENT_STATUS: Record<string, StatusEntry> = {
+  CREATED: { key: 'stPaymentCREATED', tone: 'info' },
+  INITIATED: { key: 'stPaymentINITIATED', tone: 'info' },
+  PENDING: { key: 'stPaymentPENDING', tone: 'warning' },
+  SUCCEEDED: { key: 'stPaymentSUCCEEDED', tone: 'success' },
+  FAILED: { key: 'stPaymentFAILED', tone: 'danger' },
+  EXPIRED: { key: 'stPaymentEXPIRED', tone: 'danger' },
+  REVERSED: { key: 'stPaymentREVERSED', tone: 'danger' },
+  REFUND_PENDING: { key: 'stPaymentREFUND_PENDING', tone: 'warning' },
+  REFUNDED: { key: 'stPaymentREFUNDED', tone: 'info' },
 };
 
-const PAYOUT_STATUS: Record<string, StatusDisplay> = {
-  CREATED: { label: 'À demander', tone: 'warning' },
-  INITIATED: { label: 'Initié', tone: 'info' },
-  PENDING: { label: 'En cours de versement', tone: 'warning' },
-  VERIFICATION_REQUIRED: { label: 'Vérification requise', tone: 'warning' },
-  SUCCEEDED: { label: 'Versé', tone: 'success' },
-  FAILED: { label: 'Échoué', tone: 'danger' },
-  EXPIRED: { label: 'Expiré', tone: 'danger' },
+const PAYOUT_STATUS: Record<string, StatusEntry> = {
+  CREATED: { key: 'stPayoutCREATED', tone: 'warning' },
+  INITIATED: { key: 'stPayoutINITIATED', tone: 'info' },
+  PENDING: { key: 'stPayoutPENDING', tone: 'warning' },
+  VERIFICATION_REQUIRED: { key: 'stPayoutVERIFICATION_REQUIRED', tone: 'warning' },
+  SUCCEEDED: { key: 'stPayoutSUCCEEDED', tone: 'success' },
+  FAILED: { key: 'stPayoutFAILED', tone: 'danger' },
+  EXPIRED: { key: 'stPayoutEXPIRED', tone: 'danger' },
 };
 
-const PARTICIPATION_STATUS: Record<string, StatusDisplay> = {
-  PENDING: { label: 'À confirmer', tone: 'warning' },
-  CONFIRMED: { label: 'Confirmé', tone: 'success' },
-  DECLINED: { label: 'Refusé', tone: 'danger' },
+const PARTICIPATION_STATUS: Record<string, StatusEntry> = {
+  PENDING: { key: 'stParticipationPENDING', tone: 'warning' },
+  CONFIRMED: { key: 'stParticipationCONFIRMED', tone: 'success' },
+  DECLINED: { key: 'stParticipationDECLINED', tone: 'danger' },
 };
 
-const INVITATION_STATUS: Record<string, StatusDisplay> = {
-  PENDING: { label: 'Active', tone: 'success' },
-  ACCEPTED: { label: 'Utilisée', tone: 'neutral' },
-  EXPIRED: { label: 'Expirée', tone: 'danger' },
-  REVOKED: { label: 'Révoquée', tone: 'neutral' },
-  DECLINED: { label: 'Refusée', tone: 'neutral' },
+const INVITATION_STATUS: Record<string, StatusEntry> = {
+  PENDING: { key: 'stInvitationPENDING', tone: 'success' },
+  ACCEPTED: { key: 'stInvitationACCEPTED', tone: 'neutral' },
+  EXPIRED: { key: 'stInvitationEXPIRED', tone: 'danger' },
+  REVOKED: { key: 'stInvitationREVOKED', tone: 'neutral' },
+  DECLINED: { key: 'stInvitationDECLINED', tone: 'neutral' },
 };
 
-const COMPLAINT_STATUS: Record<string, StatusDisplay> = {
-  NEW: { label: 'Nouvelle', tone: 'info' },
-  IN_PROGRESS: { label: 'En cours d’examen', tone: 'warning' },
-  WAITING_INFO: { label: 'En attente d’informations', tone: 'warning' },
-  RESOLVED: { label: 'Résolue', tone: 'success' },
-  REJECTED: { label: 'Rejetée', tone: 'neutral' },
+const COMPLAINT_STATUS: Record<string, StatusEntry> = {
+  NEW: { key: 'stComplaintNEW', tone: 'info' },
+  IN_PROGRESS: { key: 'stComplaintIN_PROGRESS', tone: 'warning' },
+  WAITING_INFO: { key: 'stComplaintWAITING_INFO', tone: 'warning' },
+  RESOLVED: { key: 'stComplaintRESOLVED', tone: 'success' },
+  REJECTED: { key: 'stComplaintREJECTED', tone: 'neutral' },
 };
 
-function lookup(map: Record<string, StatusDisplay>, status: string | null | undefined): StatusDisplay {
+function lookup(map: Record<string, StatusEntry>, status: string | null | undefined): StatusDisplay {
   if (!status) return { label: '—', tone: 'neutral' };
-  return map[status] ?? { label: status, tone: 'neutral' };
+  const entry = map[status];
+  return entry ? { label: t(entry.key), tone: entry.tone } : { label: status, tone: 'neutral' };
 }
 
 export const groupStatus = (s?: string | null) => lookup(GROUP_STATUS, s);
@@ -117,17 +121,18 @@ export function toneColors(tone: StatusTone): { bg: string; fg: string } {
   }
 }
 
-export const COMPLAINT_CATEGORIES: Array<{ value: string; label: string }> = [
-  { value: 'PAYMENT_NOT_RECOGNIZED', label: 'Paiement non reconnu' },
-  { value: 'DOUBLE_CHARGE', label: 'Double débit' },
-  { value: 'PAYOUT_NOT_RECEIVED', label: 'Cagnotte non reçue' },
-  { value: 'WRONG_AMOUNT', label: 'Montant incorrect' },
-  { value: 'WRONG_HEAD', label: 'Tête mal attribuée' },
-  { value: 'WRONG_TURN_ORDER', label: 'Ordre des tours incorrect' },
-  { value: 'GROUP_ACCESS', label: 'Accès au groupe' },
-  { value: 'OTHER', label: 'Autre' },
+export const COMPLAINT_CATEGORIES: Array<{ value: string; labelKey: TranslationKey }> = [
+  { value: 'PAYMENT_NOT_RECOGNIZED', labelKey: 'catPAYMENT_NOT_RECOGNIZED' },
+  { value: 'DOUBLE_CHARGE', labelKey: 'catDOUBLE_CHARGE' },
+  { value: 'PAYOUT_NOT_RECEIVED', labelKey: 'catPAYOUT_NOT_RECEIVED' },
+  { value: 'WRONG_AMOUNT', labelKey: 'catWRONG_AMOUNT' },
+  { value: 'WRONG_HEAD', labelKey: 'catWRONG_HEAD' },
+  { value: 'WRONG_TURN_ORDER', labelKey: 'catWRONG_TURN_ORDER' },
+  { value: 'GROUP_ACCESS', labelKey: 'catGROUP_ACCESS' },
+  { value: 'OTHER', labelKey: 'catOTHER' },
 ];
 
 export function complaintCategoryLabel(value: string): string {
-  return COMPLAINT_CATEGORIES.find((c) => c.value === value)?.label ?? value;
+  const entry = COMPLAINT_CATEGORIES.find((c) => c.value === value);
+  return entry ? t(entry.labelKey) : value;
 }

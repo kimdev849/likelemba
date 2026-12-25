@@ -9,8 +9,10 @@ import { useAuth } from '@/store/auth';
 import { colors, spacing, typography } from '@/theme';
 import { formatDate, initiatorName } from '@/utils/format';
 import { participationStatus } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function MembersScreen() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
   const me = useAuth((s) => s.user);
@@ -38,14 +40,14 @@ export default function MembersScreen() {
 
   if (membersQuery.isLoading && !membersQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Membres" back />}>
+      <Screen scroll={false} header={<Header title={t('membersTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (membersQuery.isError && !membersQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Membres" back />}>
+      <Screen scroll={false} header={<Header title={t('membersTitle')} back />}>
         <ErrorState message={errorMessage(membersQuery.error)} onRetry={() => membersQuery.refetch()} />
       </Screen>
     );
@@ -53,11 +55,11 @@ export default function MembersScreen() {
   const members = membersQuery.data?.members ?? [];
 
   return (
-    <Screen header={<Header title="Membres du groupe" subtitle={groupQuery.data?.group.name} back />}>
+    <Screen header={<Header title={t('membersHeader')} subtitle={groupQuery.data?.group.name} back />}>
       <ErrorBanner message={error} />
       {isOwner && isActiveCycle ? (
         <InfoBanner
-          message="Le transfert de responsabilité est disponible lorsque aucun cycle n’est en cours."
+          message={t('membersTransferUnavailable')}
           tone="info"
         />
       ) : null}
@@ -77,20 +79,20 @@ export default function MembersScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.name}>
                     {name}
-                    {m.userId === me?.id ? ' (toi)' : ''}
+                    {m.userId === me?.id ? t('membersYouSuffix') : ''}
                   </Text>
                   <Text style={styles.meta}>
-                    {m.role === 'OWNER' ? 'Responsable' : 'Membre'} • {m.headsCount} tête{m.headsCount > 1 ? 's' : ''}
-                    {m.turnNumbers.length > 0 ? ` • tour${m.turnNumbers.length > 1 ? 's' : ''} ${m.turnNumbers.join(', ')}` : ''}
+                    {m.role === 'OWNER' ? t('roleOwner') : t('roleMember')} • {t(m.headsCount > 1 ? 'headPlural' : 'headSingular', { count: m.headsCount })}
+                    {m.turnNumbers.length > 0 ? t('membersRounds', { rounds: m.turnNumbers.join(', ') }) : ''}
                   </Text>
-                  <Text style={styles.meta}>Membre depuis le {formatDate(m.joinedAt)}</Text>
+                  <Text style={styles.meta}>{t('membersSince', { date: formatDate(m.joinedAt) })}</Text>
                 </View>
               </View>
               {m.participationStatus ? <Badge display={participationStatus(m.participationStatus)} small /> : null}
             </View>
             {canTransfer ? (
               <Button
-                title="Transférer la responsabilité"
+                title={t('membersTransferBtn')}
                 variant="outline"
                 size="sm"
                 icon="swap-horizontal-outline"
@@ -105,13 +107,9 @@ export default function MembersScreen() {
 
       <ConfirmDialog
         visible={Boolean(transferTarget)}
-        title="Transférer la responsabilité"
-        message={
-          transferTarget
-            ? `Donner le rôle de responsable à ${transferTarget.name} ? Vous deviendrez membre et ne pourrez plus gérer les conditions ni les invitations.`
-            : ''
-        }
-        confirmLabel="Transférer"
+        title={t('membersTransferTitle')}
+        message={transferTarget ? t('membersTransferMessage', { name: transferTarget.name }) : ''}
+        confirmLabel={t('membersTransferConfirm')}
         destructive
         loading={transfer.isPending}
         onCancel={() => setTransferTarget(null)}

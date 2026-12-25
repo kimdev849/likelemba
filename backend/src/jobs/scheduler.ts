@@ -37,6 +37,8 @@ export async function runOverdueJob(db: Db, env: Env): Promise<number> {
       type: 'CONTRIBUTION_LATE',
       title: 'Cotisation en retard',
       message: `Ta cotisation du tour ${row.period_number} pour « ${row.group_name} » est en retard (${remaining.toLocaleString('fr-FR')} ${row.currency}).`,
+      titleEn: 'Late contribution',
+      messageEn: `Your contribution for round ${row.period_number} in “${row.group_name}” is late (${remaining.toLocaleString('en-US')} ${row.currency}).`,
       data: { contributionId: row.id, groupId: row.group_id, cycleId: row.cycle_id },
       dedupeKey: `late:${row.id}`,
     });
@@ -46,6 +48,8 @@ export async function runOverdueJob(db: Db, env: Env): Promise<number> {
         type: 'CONTRIBUTION_LATE',
         title: 'Retard de cotisation',
         message: `Un membre n’a pas payé sa cotisation du tour ${row.period_number} pour « ${row.group_name} ».`,
+        titleEn: 'Late contribution',
+        messageEn: `A member has not paid their contribution for round ${row.period_number} in “${row.group_name}”.`,
         data: { contributionId: row.id, groupId: row.group_id, cycleId: row.cycle_id },
         dedupeKey: `late-owner:${row.id}`,
       });
@@ -80,6 +84,8 @@ export async function runReminderJob(db: Db, env: Env): Promise<number> {
       type: 'REMINDER',
       title: 'Cotisation à venir',
       message: `Ta cotisation pour « ${row.group_name} » arrive à échéance le ${row.due_date instanceof Date ? row.due_date.toISOString().slice(0, 10) : String(row.due_date).slice(0, 10)} (${due.toLocaleString('fr-FR')} ${row.currency}).`,
+      titleEn: 'Upcoming contribution',
+      messageEn: `Your contribution for “${row.group_name}” is due on ${row.due_date instanceof Date ? row.due_date.toISOString().slice(0, 10) : String(row.due_date).slice(0, 10)} (${due.toLocaleString('en-US')} ${row.currency}).`,
       data: { contributionId: row.id, groupId: row.group_id, cycleId: row.cycle_id },
       dedupeKey: `reminder:${row.id}`,
     });
@@ -104,6 +110,8 @@ export async function runReminderJob(db: Db, env: Env): Promise<number> {
       type: 'TURN_APPROACHING',
       title: 'Ton tour approche',
       message: `Ton tour ${row.turn_number} pour « ${row.group_name} » est prévu le ${row.scheduled_date instanceof Date ? row.scheduled_date.toISOString().slice(0, 10) : String(row.scheduled_date).slice(0, 10)}.`,
+      titleEn: 'Your round is coming up',
+      messageEn: `Your round ${row.turn_number} for “${row.group_name}” is scheduled for ${row.scheduled_date instanceof Date ? row.scheduled_date.toISOString().slice(0, 10) : String(row.scheduled_date).slice(0, 10)}.`,
       data: { turnId: row.id, groupId: row.group_id, cycleId: row.cycle_id },
       dedupeKey: `turn-approaching:${row.id}`,
     });

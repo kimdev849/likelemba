@@ -8,8 +8,10 @@ import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { formatDate } from '@/utils/format';
 import { invitationStatus } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function InviteScreen() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
   const groupQuery = useGroup(groupId);
@@ -27,7 +29,7 @@ export default function InviteScreen() {
     setInfo(null);
     try {
       await invite.mutateAsync({ maxUses, expiresInHours: hours });
-      setInfo('Invitation créée. Partage le code avec le membre.');
+      setInfo(t('inviteCreated'));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -36,7 +38,7 @@ export default function InviteScreen() {
   const share = async (code: string, shareUrl: string) => {
     try {
       await Share.share({
-        message: `Rejoins le groupe « ${groupQuery.data?.group.name ?? ''} » sur LIKELEMBA+ avec le code ${code} : ${shareUrl}`,
+        message: t('inviteShareMessage', { group: groupQuery.data?.group.name ?? '', code, url: shareUrl }),
       });
     } catch {
       // cancelled or unavailable
@@ -59,14 +61,14 @@ export default function InviteScreen() {
 
   if (invitations.isLoading && !invitations.data) {
     return (
-      <Screen scroll={false} header={<Header title="Invitations" back />}>
+      <Screen scroll={false} header={<Header title={t('inviteTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (invitations.isError && !invitations.data) {
     return (
-      <Screen scroll={false} header={<Header title="Invitations" back />}>
+      <Screen scroll={false} header={<Header title={t('inviteTitle')} back />}>
         <ErrorState message={errorMessage(invitations.error)} onRetry={() => invitations.refetch()} />
       </Screen>
     );
@@ -75,36 +77,36 @@ export default function InviteScreen() {
   const list = invitations.data?.invitations ?? [];
 
   return (
-    <Screen header={<Header title="Inviter des membres" subtitle={groupQuery.data?.group.name} back />}>
+    <Screen header={<Header title={t('inviteHeader')} subtitle={groupQuery.data?.group.name} back />}>
       <ErrorBanner message={error} />
       {info ? <InfoBanner message={info} tone="success" /> : null}
 
       <Card>
-        <Text style={styles.cardTitle}>Nouvelle invitation</Text>
-        <Text style={styles.label}>Nombre d’utilisations</Text>
+        <Text style={styles.cardTitle}>{t('inviteNew')}</Text>
+        <Text style={styles.label}>{t('inviteMaxUses')}</Text>
         <View style={styles.rowWrap}>
           {[1, 2, 5, 10].map((n) => (
             <Chip key={n} label={String(n)} active={maxUses === n} onPress={() => setMaxUses(n)} />
           ))}
         </View>
-        <Text style={styles.label}>Validité</Text>
+        <Text style={styles.label}>{t('inviteValidity')}</Text>
         <View style={styles.rowWrap}>
           {[
-            { h: 24, label: '24 h' },
-            { h: 72, label: '3 jours' },
-            { h: 168, label: '7 jours' },
-            { h: 720, label: '30 jours' },
+            { h: 24, label: t('inviteH24') },
+            { h: 72, label: t('inviteDays3') },
+            { h: 168, label: t('inviteDays7') },
+            { h: 720, label: t('inviteDays30') },
           ].map((o) => (
             <Chip key={o.h} label={o.label} active={hours === o.h} onPress={() => setHours(o.h)} />
           ))}
         </View>
-        <Button title="Créer l’invitation" icon="add" onPress={createInvite} loading={invite.isPending} style={{ marginTop: spacing.md }} />
+        <Button title={t('inviteCreateBtn')} icon="add" onPress={createInvite} loading={invite.isPending} style={{ marginTop: spacing.md }} />
       </Card>
 
-      <SectionTitle>Invitations existantes</SectionTitle>
+      <SectionTitle>{t('inviteExisting')}</SectionTitle>
       {list.length === 0 ? (
         <Card variant="flat">
-          <EmptyState icon="mail-outline" title="Aucune invitation" message="Crée une invitation pour ajouter des membres au groupe." />
+          <EmptyState icon="mail-outline" title={t('inviteEmptyTitle')} message={t('inviteEmptyMsg')} />
         </Card>
       ) : (
         list.map((inv) => {
@@ -116,12 +118,12 @@ export default function InviteScreen() {
                 <Badge display={display} small />
               </View>
               <Text style={styles.meta}>
-                Utilisée {inv.uses}/{inv.maxUses} fois — expire le {formatDate(inv.expiresAt)}
+                {t('inviteUsageMeta', { uses: inv.uses, max: inv.maxUses, date: formatDate(inv.expiresAt) })}
               </Text>
               {inv.status === 'PENDING' ? (
                 <View style={styles.actionsRow}>
-                  <Button title="Partager" size="sm" variant="secondary" icon="share-social-outline" onPress={() => share(inv.code, inv.shareUrl)} style={{ flex: 1 }} />
-                  <Button title="Révoquer" size="sm" variant="danger" onPress={() => onRevoke(inv.id, inv.code)} style={{ flex: 1 }} />
+                  <Button title={t('inviteShare')} size="sm" variant="secondary" icon="share-social-outline" onPress={() => share(inv.code, inv.shareUrl)} style={{ flex: 1 }} />
+                  <Button title={t('inviteRevoke')} size="sm" variant="danger" onPress={() => onRevoke(inv.id, inv.code)} style={{ flex: 1 }} />
                 </View>
               ) : null}
             </Card>
@@ -131,9 +133,9 @@ export default function InviteScreen() {
 
       <ConfirmDialog
         visible={Boolean(toRevoke)}
-        title="Révoquer l’invitation"
-        message={toRevoke ? `Le code ${toRevoke.code} ne sera plus utilisable. Continuer ?` : ''}
-        confirmLabel="Révoquer"
+        title={t('inviteRevokeTitle')}
+        message={toRevoke ? t('inviteRevokeMessage', { code: toRevoke.code }) : ''}
+        confirmLabel={t('inviteRevokeConfirm')}
         destructive
         loading={revoke.isPending}
         onCancel={() => setToRevoke(null)}

@@ -15,8 +15,10 @@ import { colors, radius, spacing, typography } from '@/theme';
 import type { Operator } from '@/types/api';
 import { formatDate, operatorLabel } from '@/utils/format';
 import { normalizePhone } from '@/utils/phone';
+import { useT } from '@/i18n';
 
 export default function PaymentMethodsScreen() {
+  const t = useT();
   const query = usePaymentMethods();
   const create = useCreatePaymentMethod();
   const verify = useVerifyPaymentMethod();
@@ -45,9 +47,9 @@ export default function PaymentMethodsScreen() {
       const res = await create.mutateAsync({ operator, phone: normalized });
       if (res.verificationRequired) {
         setPendingVerification({ methodId: res.paymentMethod.id, phone: normalized, devCode: res.devCode });
-        setInfo('Un code de vérification a été envoyé au numéro. Entre-le pour activer ce moyen de paiement.');
+        setInfo(t('pmCodeSent'));
       } else {
-        setInfo('Ce numéro est déjà enregistré.');
+        setInfo(t('pmAlreadyRegistered'));
       }
       setPhone('');
     } catch (e) {
@@ -58,14 +60,14 @@ export default function PaymentMethodsScreen() {
   const confirmVerify = async (methodId: string) => {
     setError(null);
     if (!/^\d{6}$/.test(code.trim())) {
-      setError('Le code doit contenir 6 chiffres.');
+      setError(t('errCode6'));
       return;
     }
     try {
       await verify.mutateAsync({ methodId, code: code.trim() });
       setPendingVerification(null);
       setCode('');
-      setInfo('Numéro vérifié. Tu peux l’utiliser pour payer et recevoir tes cagnottes.');
+      setInfo(t('pmVerifiedCanUse'));
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -100,7 +102,7 @@ export default function PaymentMethodsScreen() {
       const res = await update.mutateAsync({ methodId });
       if (res.verificationRequired) {
         setPendingVerification({ methodId, phone: res.paymentMethod.phone, devCode: res.devCode });
-        setInfo('Un nouveau code de vérification a été envoyé.');
+        setInfo(t('pmNewCodeSent'));
       }
     } catch (e) {
       setError(errorMessage(e));
@@ -109,14 +111,14 @@ export default function PaymentMethodsScreen() {
 
   if (query.isLoading && !query.data) {
     return (
-      <Screen scroll={false} header={<Header title="Moyens de paiement" back />}>
+      <Screen scroll={false} header={<Header title={t('pmHeader')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (query.isError && !query.data) {
     return (
-      <Screen scroll={false} header={<Header title="Moyens de paiement" back />}>
+      <Screen scroll={false} header={<Header title={t('pmHeader')} back />}>
         <ErrorState message={errorMessage(query.error)} onRetry={() => query.refetch()} />
       </Screen>
     );
@@ -124,18 +126,18 @@ export default function PaymentMethodsScreen() {
   const methods = query.data?.paymentMethods ?? [];
 
   return (
-    <Screen header={<Header title="Moyens de paiement" subtitle="Numéros Mobile Money vérifiés" back />}>
+    <Screen header={<Header title={t('pmHeader')} subtitle={t('pmSubtitle')} back />}>
       <ErrorBanner message={error} />
       {info ? <InfoBanner message={info} tone="success" /> : null}
       <InfoBanner
-        message="Un numéro doit être vérifié par code SMS avant de payer ou de recevoir une cagnotte."
+        message={t('pmInfo')}
         tone="info"
       />
 
-      <SectionTitle>Mes numéros</SectionTitle>
+      <SectionTitle>{t('pmMyNumbers')}</SectionTitle>
       {methods.length === 0 ? (
         <Card variant="flat">
-          <EmptyState icon="card-outline" title="Aucun numéro" message="Ajoute ton numéro MTN Mobile Money ou Airtel Money." />
+          <EmptyState icon="card-outline" title={t('pmEmptyTitle')} message={t('pmEmptyMsg')} />
         </Card>
       ) : (
         methods.map((m) => (
@@ -144,42 +146,42 @@ export default function PaymentMethodsScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.phone}>{m.phone}</Text>
                 <Text style={styles.meta}>
-                  {operatorLabel(m.operator)} — ajouté le {formatDate(m.createdAt)}
-                  {m.isDefault ? ' — par défaut' : ''}
+                  {t('pmAddedOn', { operator: operatorLabel(m.operator), date: formatDate(m.createdAt) })}
+                  {m.isDefault ? t('pmDefaultSuffix') : ''}
                 </Text>
               </View>
-              <Badge display={m.verified ? { label: 'Vérifié', tone: 'success' } : { label: 'Non vérifié', tone: 'warning' }} small />
+              <Badge display={m.verified ? { label: t('pmVerified'), tone: 'success' } : { label: t('pmNotVerified'), tone: 'warning' }} small />
             </View>
             {pendingVerification?.methodId === m.id ? (
               <View style={{ marginTop: spacing.md }}>
                 {pendingVerification.devCode ? (
-                  <InfoBanner message={`Mode développement : code de test ${pendingVerification.devCode}`} tone="info" />
+                  <InfoBanner message={t('pmDevCode', { code: pendingVerification.devCode })} tone="info" />
                 ) : null}
                 <TextField
-                  placeholder="Code à 6 chiffres"
+                  placeholder={t('pmCodePlaceholder')}
                   keyboardType="number-pad"
                   maxLength={6}
                   value={code}
                   onChangeText={(v: string) => setCode(v.replace(/\D/g, ''))}
                 />
-                <Button title="Vérifier ce numéro" onPress={() => confirmVerify(m.id)} loading={verify.isPending} />
+                <Button title={t('pmVerifyBtn')} onPress={() => confirmVerify(m.id)} loading={verify.isPending} />
               </View>
             ) : (
               <View style={styles.actionsRow}>
                 {!m.verified ? (
-                  <Button title="Renvoyer un code" size="sm" variant="secondary" onPress={() => onReverify(m.id)} loading={update.isPending} />
+                  <Button title={t('pmResend')} size="sm" variant="secondary" onPress={() => onReverify(m.id)} loading={update.isPending} />
                 ) : null}
                 {m.verified && !m.isDefault ? (
-                  <Button title="Par défaut" size="sm" variant="outline" onPress={() => onSetDefault(m.id)} loading={update.isPending} />
+                  <Button title={t('pmSetDefault')} size="sm" variant="outline" onPress={() => onSetDefault(m.id)} loading={update.isPending} />
                 ) : null}
-                <Button title="Supprimer" size="sm" variant="danger" onPress={() => onRemove(m.id, m.phone)} />
+                <Button title={t('pmDelete')} size="sm" variant="danger" onPress={() => onRemove(m.id, m.phone)} />
               </View>
             )}
           </Card>
         ))
       )}
 
-      <SectionTitle>Ajouter un numéro</SectionTitle>
+      <SectionTitle>{t('pmAddSection')}</SectionTitle>
       <Card>
         <View style={styles.operatorRow}>
           {(['MTN_MOMO', 'AIRTEL_MONEY'] as Operator[]).map((op) => {
@@ -206,22 +208,22 @@ export default function PaymentMethodsScreen() {
         </View>
         <View style={{ height: spacing.md }} />
         <TextField
-          label="Numéro Mobile Money"
+          label={t('pmMomoLabel')}
           placeholder="06 123 45 67"
           keyboardType="phone-pad"
           prefix={<Text style={styles.prefix}>+242</Text>}
           value={phone}
           onChangeText={setPhone}
-          hint="Congo (+242) par défaut"
+          hint={t('phoneChangeCountryHint')}
         />
-        <Button title="Ajouter et vérifier" icon="add" onPress={startAdd} loading={create.isPending} disabled={phone.trim().length < 6} />
+        <Button title={t('pmAddBtn')} icon="add" onPress={startAdd} loading={create.isPending} disabled={phone.trim().length < 6} />
       </Card>
 
       <ConfirmDialog
         visible={Boolean(confirmRemove)}
-        title="Supprimer le numéro"
-        message={confirmRemove ? `Supprimer ${confirmRemove.label} ?` : ''}
-        confirmLabel="Supprimer"
+        title={t('pmDeleteTitle')}
+        message={confirmRemove ? t('pmDeleteMessage', { label: confirmRemove.label }) : ''}
+        confirmLabel={t('pmDeleteConfirm')}
         destructive
         loading={remove.isPending}
         onCancel={() => setConfirmRemove(null)}

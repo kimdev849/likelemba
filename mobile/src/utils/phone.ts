@@ -1,4 +1,5 @@
 import type { Operator } from '@/types/api';
+import { t } from '@/i18n';
 
 /** phone helpers — mirrored from the backend rules (Congo +242 by default). */
 
@@ -14,7 +15,7 @@ const COUNTRY_DIAL_CODES: Record<string, string> = {
 export function normalizePhone(raw: string, countryCode = 'CG'): string {
   const trimmed = String(raw ?? '').trim();
   let digits = trimmed.replace(/[^\d+]/g, '');
-  if (!digits) throw new Error('Numéro de téléphone invalide.');
+  if (!digits) throw new Error(t('errPhoneInvalid'));
   if (digits.startsWith('+')) {
     digits = '+' + digits.slice(1).replace(/\D/g, '');
   } else {
@@ -28,7 +29,7 @@ export function normalizePhone(raw: string, countryCode = 'CG'): string {
     }
   }
   if (!/^\+[1-9]\d{7,14}$/.test(digits)) {
-    throw new Error('Numéro de téléphone invalide.');
+    throw new Error(t('errPhoneInvalid'));
   }
   return digits;
 }

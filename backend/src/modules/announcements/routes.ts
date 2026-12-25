@@ -74,6 +74,7 @@ export function createAnnouncementsRouter(deps: AppDeps, requireAuth: RequestHan
           actorId: auth.id,
           type: 'ANNOUNCEMENT_PUBLISHED',
           message: `Annonce publiée : ${req.body.title}`,
+          messageEn: `Announcement published: ${req.body.title}`,
         });
         const members = await tx.query<{ user_id: string }>(
           `SELECT user_id FROM group_members WHERE group_id = $1 AND status = 'ACTIVE'`,
@@ -86,6 +87,8 @@ export function createAnnouncementsRouter(deps: AppDeps, requireAuth: RequestHan
             type: 'ANNOUNCEMENT',
             title: `Annonce — ${group.name}`,
             message: `${author?.first_name ?? 'Le responsable'} : ${req.body.title}`,
+            titleEn: `Announcement — ${group.name}`,
+            messageEn: `${author?.first_name ?? 'The owner'}: ${req.body.title}`,
             data: { groupId: group.id, announcementId: id },
             dedupeKey: `announcement:${id}:${m.user_id}`,
           });

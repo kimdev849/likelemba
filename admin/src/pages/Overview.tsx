@@ -78,15 +78,36 @@ export default function OverviewPage() {
 
   return (
     <div className="stack">
-      <div className="page-head">
-        <div>
-          <h1>Vue d'ensemble</h1>
-          <p className="sub">Données réelles de la plateforme.</p>
+      <section className="hero-band">
+        <div className="hero-band-top">
+          <div>
+            <span className="hero-eyebrow">Vue d’ensemble</span>
+            <h1>Tableau de bord LIKELEMBA+</h1>
+            <p className="sub">Données réelles de la plateforme, mises à jour à chaque actualisation.</p>
+          </div>
+          <button type="button" className="btn" onClick={reload} disabled={loading}>
+            {loading ? 'Actualisation…' : 'Actualiser'}
+          </button>
         </div>
-        <button type="button" className="btn" onClick={reload} disabled={loading}>
-          {loading ? 'Actualisation…' : 'Actualiser'}
-        </button>
-      </div>
+        <div className="hero-metrics">
+          <div className="hero-metric">
+            <span>Utilisateurs</span>
+            <strong>{data.users.total}</strong>
+          </div>
+          <div className="hero-metric">
+            <span>Groupes</span>
+            <strong>{data.groups.total}</strong>
+          </div>
+          <div className="hero-metric">
+            <span>Collecté</span>
+            <strong>{fmtAmount(data.payments.collected, data.payments.currency)}</strong>
+          </div>
+          <div className="hero-metric">
+            <span>Réclamations ouvertes</span>
+            <strong>{data.complaints.open}</strong>
+          </div>
+        </div>
+      </section>
 
       <div className="grid-stats">
         {stats.map((s) => (

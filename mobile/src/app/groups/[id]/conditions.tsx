@@ -8,11 +8,13 @@ import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import type { Frequency } from '@/types/api';
 import { addDays, formatFcfa, frequencyLabel, todayDateString } from '@/utils/format';
+import { useT } from '@/i18n';
 
 const FREQUENCIES: Frequency[] = ['DAILY', 'WEEKLY', 'BIWEEKLY', 'MONTHLY'];
 const DATE_PRESETS = [1, 7, 14, 30];
 
 export default function ConditionsScreen() {
+  const t = useT();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
@@ -40,7 +42,7 @@ export default function ConditionsScreen() {
 
   if (groupQuery.isLoading && !groupQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Conditions" back />}>
+      <Screen scroll={false} header={<Header title={t('conditionsTitle')} back />}>
         <LoadingState />
       </Screen>
     );
@@ -50,15 +52,15 @@ export default function ConditionsScreen() {
     setError(null);
     const value = Number(amount.replace(/\s/g, ''));
     if (!Number.isInteger(value) || value <= 0) {
-      setError('Le montant par tête doit être un nombre entier positif (en FCFA).');
+      setError(t('conditionsErrAmount'));
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
-      setError('La date de début doit être au format AAAA-MM-JJ (ex. 2026-12-31).');
+      setError(t('conditionsErrDate'));
       return;
     }
     if (startDate < todayDateString()) {
-      setError('La date de début ne peut pas être dans le passé.');
+      setError(t('conditionsErrPast'));
       return;
     }
     try {
@@ -78,33 +80,33 @@ export default function ConditionsScreen() {
 
   return (
     <Screen
-      header={<Header title="Conditions du cycle" subtitle={groupQuery.data?.group.name} back />}
+      header={<Header title={t('conditionsHeader')} subtitle={groupQuery.data?.group.name} back />}
       footer={
         !locked ? (
-          <Button title="Enregistrer les conditions" onPress={submit} loading={update.isPending} />
+          <Button title={t('conditionsSave')} onPress={submit} loading={update.isPending} />
         ) : undefined
       }
     >
       <Text style={styles.help}>
-        Chaque tête cotise le montant indiqué à chaque échéance. Le nombre de tours est égal au nombre total de têtes.
+        {t('conditionsHelp')}
       </Text>
       {locked ? (
-        <InfoBanner message="Les conditions sont verrouillées : le cycle a déjà été proposé aux membres." tone="warning" />
+        <InfoBanner message={t('conditionsLocked')} tone="warning" />
       ) : null}
       <ErrorBanner message={error} />
 
       <Card>
         <TextField
-          label="Montant par tête (FCFA)"
+          label={t('conditionsAmountLabel')}
           placeholder="10000"
           keyboardType="number-pad"
           value={amount}
           onChangeText={(v: string) => setAmount(v.replace(/[^\d]/g, ''))}
-          hint={amount ? formatFcfa(Number(amount || 0)) : 'Montant entier, sans décimales'}
+          hint={amount ? formatFcfa(Number(amount || 0)) : t('conditionsAmountHint')}
           editable={!locked}
         />
 
-        <Text style={styles.label}>Fréquence des cotisations</Text>
+        <Text style={styles.label}>{t('conditionsFreqLabel')}</Text>
         <View style={styles.optionsRow}>
           {FREQUENCIES.map((f) => (
             <Chip
@@ -118,12 +120,12 @@ export default function ConditionsScreen() {
         </View>
 
         <TextField
-          label="Date de début"
-          placeholder="AAAA-MM-JJ"
+          label={t('conditionsStartLabel')}
+          placeholder={t('conditionsStartPlaceholder')}
           value={startDate}
           onChangeText={setStartDate}
           editable={!locked}
-          hint="Format AAAA-MM-JJ. La date doit être aujourd’hui ou plus tard."
+          hint={t('conditionsStartHint')}
         />
         <View style={styles.optionsRow}>
           {DATE_PRESETS.map((d) => {
@@ -131,7 +133,7 @@ export default function ConditionsScreen() {
             return (
               <Chip
                 key={d}
-                label={`+${d} j`}
+                label={t('conditionsDaysPlus', { days: d })}
                 active={startDate === target}
                 disabled={locked}
                 onPress={() => setStartDate(target)}
@@ -141,14 +143,14 @@ export default function ConditionsScreen() {
         </View>
 
         <TextField
-          label="Règle de retard (optionnel)"
-          placeholder="Ex. aucune pénalité ; rappel le jour J et relance par le responsable"
+          label={t('conditionsLateLabel')}
+          placeholder={t('conditionsLatePlaceholder')}
           value={lateRule}
           onChangeText={setLateRule}
           multiline
           maxLength={500}
           editable={!locked}
-          hint="Définie par le groupe. LIKELEMBA+ n’applique aucune pénalité automatique."
+          hint={t('conditionsLateHint')}
         />
       </Card>
     </Screen>

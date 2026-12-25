@@ -127,6 +127,7 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
           actorId: auth.id,
           type: 'NEW_CYCLE',
           message: `Préparation du cycle ${cycleNumber + 1}.`,
+          messageEn: `Preparing cycle ${cycleNumber + 1}.`,
         });
         await writeAudit(tx, {
           actorId: auth.id,
@@ -267,6 +268,10 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
             req.body.mode === 'RANDOM'
               ? `Ordre des bénéficiaires défini par tirage au sort (${totalHeads} tours).`
               : `Ordre des bénéficiaires défini manuellement (${totalHeads} tours).`,
+          messageEn:
+            req.body.mode === 'RANDOM'
+              ? `Beneficiary order set randomly (${totalHeads} rounds).`
+              : `Beneficiary order set manually (${totalHeads} rounds).`,
           metadata: { mode: req.body.mode, order: ordered.map((h) => h.id) },
         });
         await writeAudit(tx, {
@@ -338,6 +343,7 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
             actorId: auth.id,
             type: 'CYCLE_PROPOSED',
             message: 'Le responsable a proposé le cycle aux membres.',
+            messageEn: 'The owner proposed the cycle to the members.',
           });
           for (const member of members.rows) {
             if (member.role === 'OWNER') continue;
@@ -346,6 +352,8 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
               type: 'CYCLE_PROPOSED',
               title: 'Nouveau cycle à valider',
               message: `Le responsable de « ${group.name} » a proposé les conditions du cycle. Confirme ta participation.`,
+              titleEn: 'New cycle to validate',
+              messageEn: `The owner of “${group.name}” proposed the cycle conditions. Confirm your participation.`,
               data: { groupId: group.id, cycleId: current.id },
               dedupeKey: `cycle:${current.id}:proposed:${member.user_id}`,
             });
@@ -379,6 +387,7 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
               actorId: auth.id,
               type: 'CYCLE_VALIDATED',
               message: 'Un membre a confirmé sa participation au cycle.',
+              messageEn: 'A member confirmed their participation in the cycle.',
             });
           }
           const pending = await tx.query<{ c: number }>(
@@ -393,6 +402,8 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
               type: 'GROUP_READY',
               title: 'Groupe prêt à démarrer',
               message: `Tous les membres de « ${group.name} » ont confirmé. Tu peux démarrer le cycle.`,
+              titleEn: 'Group ready to start',
+              messageEn: `All members of “${group.name}” confirmed. You can start the cycle.`,
               data: { groupId: group.id, cycleId: current.id },
               dedupeKey: `cycle:${current.id}:ready:${group.owner_id}`,
             });
@@ -473,6 +484,7 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
           actorId: auth.id,
           type: 'CYCLE_STARTED',
           message: `Le cycle ${current.cycle_number} a démarré (${totalHeads} tours).`,
+          messageEn: `Cycle ${current.cycle_number} started (${totalHeads} rounds).`,
         });
         await writeAudit(tx, {
           actorId: auth.id,
@@ -488,6 +500,8 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
             type: 'CYCLE_STARTED',
             title: 'Le cycle a démarré',
             message: `Le cycle de « ${group.name} » a démarré. Première échéance : ${dates[0]}.`,
+            titleEn: 'The cycle has started',
+            messageEn: `The cycle of “${group.name}” has started. First due date: ${dates[0]}.`,
             data: { groupId: group.id, cycleId: current.id },
             dedupeKey: `cycle:${current.id}:started:${userId}`,
           });
@@ -534,6 +548,7 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
           actorId: auth.id,
           type: 'CYCLE_COMPLETED',
           message: `Le cycle ${current.cycle_number} est terminé.`,
+          messageEn: `Cycle ${current.cycle_number} is completed.`,
         });
         await writeAudit(tx, {
           actorId: auth.id,
@@ -551,6 +566,8 @@ export function createCyclesRouter(deps: AppDeps, requireAuth: RequestHandler): 
             type: 'CYCLE_COMPLETED',
             title: 'Cycle terminé',
             message: `Le cycle ${current.cycle_number} de « ${group.name} » est terminé. L’historique reste consultable.`,
+            titleEn: 'Cycle completed',
+            messageEn: `Cycle ${current.cycle_number} of “${group.name}” is completed. History stays available.`,
             data: { groupId: group.id, cycleId: current.id },
             dedupeKey: `cycle:${current.id}:completed:${m.user_id}`,
           });

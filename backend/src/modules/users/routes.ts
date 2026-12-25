@@ -132,6 +132,8 @@ export function createUsersRouter(deps: AppDeps, requireAuth: RequestHandler, li
           type: 'SECURITY_ALERT',
           title: 'Numéro de téléphone modifié',
           message: 'Ton numéro de téléphone a été modifié avec succès.',
+          titleEn: 'Phone number changed',
+          messageEn: 'Your phone number was changed successfully.',
         });
         return row.rows[0];
       });

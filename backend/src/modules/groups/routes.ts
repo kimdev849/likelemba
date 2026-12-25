@@ -88,6 +88,7 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
           actorId: auth.id,
           type: 'GROUP_CREATED',
           message: `Le groupe « ${name} » a été créé.`,
+          messageEn: `Group “${name}” was created.`,
         });
         await writeAudit(tx, {
           actorId: auth.id,
@@ -211,6 +212,7 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
             actorId: auth.id,
             type: 'CONDITIONS_CHANGED',
             message: 'Les conditions du groupe ont été mises à jour.',
+            messageEn: 'Group conditions were updated.',
           });
         }
         await writeAudit(tx, {
@@ -303,6 +305,7 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
             actorFirstName: e.actor_first_name,
             type: e.type,
             message: e.message,
+            messageEn: e.message_en ?? null,
             metadata: e.metadata,
             createdAt: e.created_at,
           })),
@@ -382,6 +385,7 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
           actorId: auth.id,
           type: 'MEMBER_LEFT',
           message: `${user?.first_name ?? 'Un membre'} a quitté le groupe.`,
+          messageEn: `${user?.first_name ?? 'A member'} left the group.`,
         });
         await writeAudit(tx, {
           actorId: auth.id,
@@ -423,6 +427,7 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
           actorId: auth.id,
           type: 'OWNER_CHANGED',
           message: 'Le rôle de responsable a été transféré.',
+          messageEn: 'The owner role was transferred.',
           metadata: { previousOwnerId: auth.id, newOwnerId: req.body.userId },
         });
         await writeAudit(tx, {
@@ -439,6 +444,8 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
           type: 'SECURITY_ALERT',
           title: 'Tu es le nouveau responsable',
           message: `Tu es maintenant responsable du groupe « ${group.name} ».`,
+          titleEn: 'You are the new owner',
+          messageEn: `You are now the owner of the group “${group.name}”.`,
           data: { groupId: group.id },
         });
         await notify(tx, env, {
@@ -446,6 +453,8 @@ export function createGroupsRouter(deps: AppDeps, requireAuth: RequestHandler): 
           type: 'SECURITY_ALERT',
           title: 'Responsabilité transférée',
           message: `Le rôle de responsable de « ${group.name} » a été transféré.`,
+          titleEn: 'Ownership transferred',
+          messageEn: `The owner role of “${group.name}” was transferred.`,
           data: { groupId: group.id },
         });
       });

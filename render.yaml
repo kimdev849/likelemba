@@ -49,8 +49,7 @@ services:
       - key: APP_BASE_URL
         value: http://localhost:8081
       - key: API_BASE_URL
-        # Replace with your Render service URL after first deploy, e.g. https://likelemba-backend.onrender.com
-        value: https://likelemba-backend.onrender.com
+        value: https://likelemba-api-fv5c.onrender.com
       - key: CORS_ORIGINS
         value: "*"
 
@@ -66,4 +65,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        value: https://likelemba-backend.onrender.com/api/v1
+        value: https://likelemba-api-fv5c.onrender.com/api/v1

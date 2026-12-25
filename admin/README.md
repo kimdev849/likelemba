@@ -27,7 +27,7 @@ Pour un build de production, définir `VITE_API_URL` (ex. `https://api.example.c
 
 ## Connexion
 
-1. Saisir le numéro de téléphone du compte administrateur.
+1. Choisir « Mot de passe » (numéro + mot de passe) ou « Code SMS » (numéro + code OTP à 6 chiffres).
 2. Saisir le code OTP à 6 chiffres reçu (en développement, le code est affiché dans l'écran si
    `OTP_DEV_RETURN_CODE=true` côté backend).
 3. Si le compte n'a pas le rôle `ADMIN`, l'accès est refusé et la session est fermée.
@@ -39,6 +39,7 @@ Pour un build de production, définir `VITE_API_URL` (ex. `https://api.example.c
 | Écran | Route | Contenu |
 | --- | --- | --- |
 | Vue d'ensemble | `/` | Compteurs réels (utilisateurs, groupes, cycles, paiements, versements, réclamations, webhooks) et derniers éléments |
+| Statistiques | `/stats` | Indicateurs réels sur 7, 30 ou 90 jours : collecté, versé, solde, commission, taux de réussite, membres payants, séries par jour, répartitions par opérateur/statut/catégorie, meilleurs groupes, export CSV, actualisation automatique |
 | Utilisateurs | `/users`, `/users/:id` | Recherche, filtres, détail (groupes, moyens de paiement masqués, paiements, versements, notifications), suspension/réactivation, changement de rôle |
 | Groupes | `/groups`, `/groups/:id` | Membres, cycles, tours, têtes et événements du dernier cycle |
 | Paiements | `/payments`, `/payments/:id` | Détail, cotisations réglées, reçu, audit, vérification auprès du prestataire |
@@ -67,6 +68,7 @@ npm run build       # tsc --noEmit + vite build → admin/dist
 ```
 admin/
 ├── index.html
+├── public/               # logo.png et favicon.png repris de l'application mobile
 ├── vite.config.ts        # proxy /api → backend
 ├── src/
 │   ├── main.tsx

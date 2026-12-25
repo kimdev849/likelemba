@@ -5,6 +5,7 @@ import { newId } from '../../shared/ids';
 export type UserRow = {
   id: string;
   phone: string;
+  email: string | null;
   first_name: string | null;
   last_name: string | null;
   phone_verified_at: Date | null;
@@ -19,6 +20,7 @@ export type UserRow = {
 export type PublicUser = {
   id: string;
   phone: string;
+  email: string | null;
   firstName: string | null;
   lastName: string | null;
   phoneVerified: boolean;
@@ -34,6 +36,7 @@ export function serializeUser(row: UserRow): PublicUser {
   return {
     id: row.id,
     phone: row.phone,
+    email: row.email ?? null,
     firstName: row.first_name,
     lastName: row.last_name,
     phoneVerified: Boolean(row.phone_verified_at),

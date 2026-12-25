@@ -6,8 +6,10 @@ import { Button, Card, ErrorBanner, InfoBanner, TextField } from '@/components/u
 import { useCreateGroup } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
+import { useT } from '@/i18n';
 
 export default function NewGroupScreen() {
+  const t = useT();
   const router = useRouter();
   const create = useCreateGroup();
   const [name, setName] = useState('');
@@ -18,7 +20,7 @@ export default function NewGroupScreen() {
   const submit = async () => {
     setError(null);
     if (name.trim().length < 2) {
-      setError('Le nom du groupe doit contenir au moins 2 caractères.');
+      setError(t('newGroupErrName'));
       return;
     }
     setLoading(true);
@@ -34,10 +36,10 @@ export default function NewGroupScreen() {
 
   return (
     <Screen
-      header={<Header title="Nouveau groupe" back />}
+      header={<Header title={t('newGroup')} back />}
       footer={
         <Button
-          title="Créer le groupe"
+          title={t('newGroupSubmit')}
           onPress={submit}
           loading={create.isPending || loading}
           disabled={name.trim().length < 2}
@@ -45,25 +47,25 @@ export default function NewGroupScreen() {
       }
     >
       <Text style={styles.help}>
-        Choisissez un nom. Les règles seront définies ensuite.
+        {t('newGroupHelp')}
       </Text>
       <ErrorBanner message={error} />
       {create.isPending && !error ? (
-        <InfoBanner message="Création du groupe en cours..." tone="info" />
+        <InfoBanner message={t('newGroupCreating')} tone="info" />
       ) : null}
       <Card style={styles.card}>
         <View style={styles.fieldSet}>
           <TextField
-            label="Nom du groupe"
-            placeholder="Ex. Tontine de la famille"
+            label={t('newGroupNameLabel')}
+            placeholder={t('newGroupNamePlaceholder')}
             value={name}
             onChangeText={setName}
             maxLength={80}
             autoFocus
           />
           <TextField
-            label="Description (optionnel)"
-            placeholder="Ex. Cotisation hebdomadaire pour les projets familiaux"
+            label={t('newGroupDescLabel')}
+            placeholder={t('newGroupDescPlaceholder')}
             value={description}
             onChangeText={setDescription}
             multiline

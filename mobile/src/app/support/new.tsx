@@ -7,8 +7,10 @@ import { useCreateComplaint, useGroups } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { COMPLAINT_CATEGORIES } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function NewComplaintScreen() {
+  const t = useT();
   const router = useRouter();
   const create = useCreateComplaint();
   const groups = useGroups();
@@ -20,7 +22,7 @@ export default function NewComplaintScreen() {
   const submit = async () => {
     setError(null);
     if (description.trim().length < 10) {
-      setError('Décris le problème en quelques mots (10 caractères minimum).');
+      setError(t('newComplaintErrDesc'));
       return;
     }
     try {
@@ -39,10 +41,10 @@ export default function NewComplaintScreen() {
 
   return (
     <Screen
-      header={<Header title="Nouvelle réclamation" back />}
+      header={<Header title={t('newComplaintHeader')} back />}
       footer={
         <Button
-          title="Envoyer la réclamation"
+          title={t('newComplaintSubmit')}
           onPress={submit}
           loading={create.isPending}
           disabled={description.trim().length < 10}
@@ -50,12 +52,12 @@ export default function NewComplaintScreen() {
       }
     >
       <ErrorBanner message={error} />
-      <Text style={styles.label}>Catégorie</Text>
+      <Text style={styles.label}>{t('newComplaintCategory')}</Text>
       <View style={styles.optionsRow}>
         {COMPLAINT_CATEGORIES.map((c) => (
           <Chip
             key={c.value}
-            label={c.label}
+            label={t(c.labelKey)}
             active={category === c.value}
             onPress={() => setCategory(c.value)}
           />
@@ -64,7 +66,7 @@ export default function NewComplaintScreen() {
 
       {groupList.length > 0 ? (
         <>
-          <Text style={styles.label}>Groupe concerné (optionnel)</Text>
+          <Text style={styles.label}>{t('newComplaintGroupOptional')}</Text>
           <View style={styles.optionsRow}>
             {groupList.map((g) => (
               <Chip
@@ -80,16 +82,16 @@ export default function NewComplaintScreen() {
 
       <Card>
         <TextField
-          label="Description du problème"
-          placeholder="Explique ce qui s’est passé : montant, date, référence de paiement si tu l’as…"
+          label={t('newComplaintDescLabel')}
+          placeholder={t('newComplaintDescPlaceholder')}
           value={description}
           onChangeText={setDescription}
           multiline
           maxLength={2000}
-          hint={`${description.trim().length}/2000 caractères (10 minimum)`}
+          hint={t('newComplaintCharHint', { count: description.trim().length })}
         />
         <Text style={styles.small}>
-          Une référence de suivi est créée automatiquement. Elle ne remplace pas une contestation auprès de ton opérateur Mobile Money.
+          {t('newComplaintNote')}
         </Text>
       </Card>
     </Screen>

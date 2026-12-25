@@ -118,6 +118,7 @@ export function createHeadsRouter(deps: AppDeps, requireAuth: RequestHandler): R
           actorId: auth.id,
           type: 'HEADS_CHANGED',
           message: `Attribution des têtes mise à jour (total : ${totalHeads}).`,
+          messageEn: `Share allocation updated (total: ${totalHeads}).`,
         });
         await writeAudit(tx, {
           actorId: auth.id,
@@ -192,6 +193,7 @@ export function createHeadsRouter(deps: AppDeps, requireAuth: RequestHandler): R
           actorId: auth.id,
           type: 'HEADS_CHANGED',
           message: `Une tête a été retirée (total : ${totalHeads}).`,
+          messageEn: `A share was removed (total: ${totalHeads}).`,
         });
         await writeAudit(tx, {
           actorId: auth.id,

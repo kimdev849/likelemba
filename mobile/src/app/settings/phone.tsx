@@ -6,10 +6,12 @@ import { Button, Card, ErrorBanner, InfoBanner, TextField } from '@/components/u
 import { usersApi } from '@/services/api';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
+import { useT } from '@/i18n';
 import { colors, radius, shadow, spacing, typography } from '@/theme';
 import { normalizePhone } from '@/utils/phone';
 
 export default function ChangePhoneScreen() {
+  const t = useT();
   const router = useRouter();
   const user = useAuth((s) => s.user);
   const setUser = useAuth((s) => s.setUser);
@@ -36,7 +38,7 @@ export default function ChangePhoneScreen() {
       const res = await usersApi.requestPhoneChange(phone);
       setNormalized(res.phone);
       setDevCode(res.devCode);
-      setInfo(`Un code a été envoyé au ${res.phone}.`);
+      setInfo(t('phoneChangeSent', { phone: res.phone }));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -48,7 +50,7 @@ export default function ChangePhoneScreen() {
     setError(null);
     if (!normalized) return;
     if (!/^\d{6}$/.test(code.trim())) {
-      setError('Le code doit contenir 6 chiffres.');
+      setError(t('errCode6'));
       return;
     }
     setLoading(true);
@@ -64,35 +66,35 @@ export default function ChangePhoneScreen() {
   };
 
   return (
-    <Screen header={<Header title="Changer de numéro" back />}>
+    <Screen header={<Header title={t('phoneChangeHeader')} back />}>
       <ErrorBanner message={error} />
       {info ? <InfoBanner message={info} tone="success" /> : null}
-      {devCode ? <InfoBanner message={`Mode test (SMS non configuré) — Code masqué`} tone="info" /> : null}
+      {devCode ? <InfoBanner message={t('phoneChangeTestMode')} tone="info" /> : null}
 
       <Card style={styles.card}>
         <View style={styles.fieldSet}>
-          <TextField label="Numéro actuel" value={user?.phone ?? ''} editable={false} />
+          <TextField label={t('phoneChangeCurrent')} value={user?.phone ?? ''} editable={false} />
           {!normalized ? (
             <>
               <TextField
-                label="Nouveau numéro"
+                label={t('phoneChangeNew')}
                 placeholder="06 123 45 67"
                 keyboardType="phone-pad"
                 prefix={<Text style={styles.prefix}>+242</Text>}
                 value={newPhone}
                 onChangeText={setNewPhone}
-                hint="Congo (+242) par défaut"
+                hint={t('phoneChangeCountryHint')}
                 editable={!loading}
               />
               <Text style={styles.help}>
-                Un code de vérification sera envoyé par SMS.
+                {t('phoneChangeSmsNote')}
               </Text>
             </>
           ) : (
             <>
               <TextField
-                label="Code de vérification"
-                placeholder="6 chiffres"
+                label={t('phoneChangeCodeLabel')}
+                placeholder={t('phoneChangeCodePlaceholder')}
                 keyboardType="number-pad"
                 maxLength={6}
                 value={code}
@@ -100,7 +102,7 @@ export default function ChangePhoneScreen() {
                 editable={!loading}
               />
               <Button
-                title="Utiliser un autre numéro"
+                title={t('phoneChangeUseOther')}
                 variant="ghost"
                 size="sm"
                 onPress={() => {

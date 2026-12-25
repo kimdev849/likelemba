@@ -5,8 +5,10 @@ import { Button, Card, ErrorBanner, TextField } from '@/components/ui';
 import { useUpdateProfile } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { useAuth } from '@/store/auth';
+import { useT } from '@/i18n';
 
 export default function EditProfileScreen() {
+  const t = useT();
   const router = useRouter();
   const user = useAuth((s) => s.user);
   const update = useUpdateProfile();
@@ -17,7 +19,7 @@ export default function EditProfileScreen() {
   const submit = async () => {
     setError(null);
     if (!firstName.trim() || !lastName.trim()) {
-      setError('Le prénom et le nom sont obligatoires.');
+      setError(t('editProfileErrName'));
       return;
     }
     try {
@@ -30,10 +32,10 @@ export default function EditProfileScreen() {
 
   return (
     <Screen
-      header={<Header title="Modifier mon profil" back />}
+      header={<Header title={t('editProfileHeader')} back />}
       footer={
         <Button
-          title="Enregistrer"
+          title={t('save')}
           onPress={submit}
           loading={update.isPending}
           disabled={!firstName.trim() || !lastName.trim()}
@@ -42,13 +44,13 @@ export default function EditProfileScreen() {
     >
       <ErrorBanner message={error} />
       <Card>
-        <TextField label="Prénom" value={firstName} onChangeText={setFirstName} autoCapitalize="words" maxLength={60} />
-        <TextField label="Nom" value={lastName} onChangeText={setLastName} autoCapitalize="words" maxLength={60} />
+        <TextField label={t('firstName')} value={firstName} onChangeText={setFirstName} autoCapitalize="words" maxLength={60} />
+        <TextField label={t('lastName')} value={lastName} onChangeText={setLastName} autoCapitalize="words" maxLength={60} />
         <TextField
-          label="Téléphone"
+          label={t('editProfilePhoneLabel')}
           value={user?.phone ?? ''}
           editable={false}
-          hint="Utilise « Changer de numéro » dans Profil pour modifier ton numéro."
+          hint={t('editProfilePhoneHint')}
         />
       </Card>
     </Screen>

@@ -17,12 +17,12 @@
 // On garde l'essence (#075C38) mais avec des variantes plus douces.
 // L'ancien était trop "fintech rigide", on varie maintenant pour avoir de la chaleur.
 export const colors = {
-  // Accent principal : toujours vert LIKELEMBA+ mais avec chaleur
-  primary: '#0D734A',         // Vert un peu plus chaud que #075C38, évoque la croissance verte
-  primaryDark: '#085438',    // Pour le texte sur fond ou les hover
-  primarySoft: '#1A976A',    // Variante "clair" plus vive pour les actions positives
-  primaryLight: '#EBF7F4',   // Fond très clair associated au primary
-  primaryBorder: '#C7E2D6',  // Bordure du primary
+  // Accent principal : Harmonisé avec le bleu officiel de l'icône "App Icon"
+  primary: '#1A73E8',         // Bleu moderne et professionnel inspiré de l'icône officielle
+  primaryDark: '#0D47A1',    // Pour le texte sur fond ou les hover
+  primarySoft: '#4285F4',    // Variante "clair" plus vive pour les actions positives
+  primaryLight: '#E8F0FE',   // Fond très clair associé au primary
+  primaryBorder: '#D2E3FC',  // Bordure du primary
 
   // Neutres : plus chaleureux que le pure-white / froids-grises d'avant
   background: '#FAFAF7',     // Très clair, presque blanc cassé — repos pour les yeux

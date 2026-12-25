@@ -74,6 +74,35 @@ describe('admin back-office API', () => {
     expect(res.body.data.recentPayments.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('expose des statistiques agrégées réelles sur une période', async () => {
+    const res = await ctx.api.get('/api/v1/admin/stats?days=30').set('Authorization', bearer(admin.token));
+    expect(res.status).toBe(200);
+    const data = res.body.data;
+    expect(data.period.days).toBe(30);
+    expect(data.series).toHaveLength(30);
+    expect(data.series.reduce((sum: number, d: any) => sum + d.collected, 0)).toBeGreaterThan(0);
+    expect(data.summary.users.total).toBe(5);
+    expect(data.summary.users.new).toBeGreaterThanOrEqual(1);
+    expect(data.summary.groups.active).toBe(1);
+    expect(data.summary.payments.succeeded).toBeGreaterThanOrEqual(1);
+    expect(data.summary.payments.collected).toBeGreaterThan(0);
+    expect(data.summary.payments.successRate).toBeGreaterThan(0);
+    expect(data.summary.payments.paying).toBeUndefined();
+    expect(data.summary.users.paying).toBeGreaterThanOrEqual(1);
+    expect(data.topGroups.length).toBeGreaterThanOrEqual(1);
+    expect(data.topGroups[0].collected).toBeGreaterThan(0);
+    expect(data.breakdowns.paymentsByOperator.some((r: any) => r.key === 'MTN_MOMO' && r.count >= 1)).toBe(true);
+    expect(data.breakdowns.paymentsByStatus.length).toBeGreaterThanOrEqual(1);
+    expect(data.breakdowns.groupsByStatus.length).toBeGreaterThanOrEqual(1);
+
+    const forbidden = await ctx.api.get('/api/v1/admin/stats').set('Authorization', bearer(member.token));
+    expect(forbidden.status).toBe(403);
+    const invalid = await ctx.api.get('/api/v1/admin/stats?days=0').set('Authorization', bearer(admin.token));
+    expect(invalid.status).toBe(400);
+    const week = await ctx.api.get('/api/v1/admin/stats?days=7').set('Authorization', bearer(admin.token));
+    expect(week.body.data.series).toHaveLength(7);
+  });
+
   it('liste, filtre et détaille les utilisateurs', async () => {
     const list = await ctx.api.get('/api/v1/admin/users?search=Marie').set('Authorization', bearer(admin.token));
     expect(list.status).toBe(200);

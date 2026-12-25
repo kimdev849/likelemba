@@ -8,8 +8,10 @@ import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { formatDate, formatFcfa, initiatorName } from '@/utils/format';
 import { cycleStatus, turnStatus } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function TurnsScreen() {
+  const t = useT();
   const router = useRouter();
   const { cycleId } = useLocalSearchParams<{ cycleId: string }>();
   const id = String(cycleId ?? '');
@@ -17,14 +19,14 @@ export default function TurnsScreen() {
 
   if (cycleQuery.isLoading && !cycleQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Tours du cycle" back />}>
+      <Screen scroll={false} header={<Header title={t('turnsTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (cycleQuery.isError && !cycleQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Tours du cycle" back />}>
+      <Screen scroll={false} header={<Header title={t('turnsTitle')} back />}>
         <ErrorState message={errorMessage(cycleQuery.error)} onRetry={() => cycleQuery.refetch()} />
       </Screen>
     );
@@ -38,8 +40,11 @@ export default function TurnsScreen() {
     <Screen
       header={
         <Header
-          title={`Cycle ${cycle.cycleNumber}`}
-          subtitle={`${cycle.totalHeads} tête${cycle.totalHeads > 1 ? 's' : ''} = ${cycle.totalHeads} tour${cycle.totalHeads > 1 ? 's' : ''}`}
+          title={t('groupCycleLabel', { number: cycle.cycleNumber })}
+          subtitle={t('groupHeadsTurnsValue', {
+            heads: t(cycle.totalHeads > 1 ? 'headPlural' : 'headSingular', { count: cycle.totalHeads }),
+            rounds: t(cycle.totalHeads > 1 ? 'roundPlural' : 'roundSingular', { count: cycle.totalHeads }),
+          })}
           back
         />
       }
@@ -56,41 +61,41 @@ export default function TurnsScreen() {
     >
       <Card variant="hero">
         <View style={styles.rowBetween}>
-          <Text style={styles.heroLabel}>Cagnotte prévisionnelle</Text>
+          <Text style={styles.heroLabel}>{t('turnsPot')}</Text>
           <Badge display={cycleStatus(cycle.status)} small onDark />
         </View>
         <Text style={styles.heroAmount}>{formatFcfa(expectedPot)}</Text>
-        <Text style={styles.heroMeta}>{formatFcfa(cycle.amountPerHead)} par tête (hors frais opérateur)</Text>
+        <Text style={styles.heroMeta}>{t('turnsPerShare', { amount: formatFcfa(cycle.amountPerHead) })}</Text>
         {cycle.progress ? (
           <View style={{ marginTop: spacing.md }}>
             <ProgressBar percent={cycle.progress.percent} onDark />
             <Text style={[styles.heroMeta, { marginTop: 6 }]}>
-              {cycle.progress.paidTurns}/{cycle.progress.totalTurns} tours versés
+              {t('turnsPaid', { paid: cycle.progress.paidTurns, total: cycle.progress.totalTurns })}
             </Text>
           </View>
         ) : null}
       </Card>
 
-      <SectionTitle>Ordre des tours</SectionTitle>
+      <SectionTitle>{t('turnsOrder')}</SectionTitle>
       {turns.length === 0 ? (
         <Card variant="flat">
-          <EmptyState icon="list-outline" title="Aucun tour" message="L’ordre des tours n’a pas encore été défini." />
+          <EmptyState icon="list-outline" title={t('turnsEmptyTitle')} message={t('turnsEmptyMsg')} />
         </Card>
       ) : (
-        turns.map((t) => {
-          const period = periods.find((p) => p.periodNumber === t.turnNumber);
-          const status = turnStatus(t.status);
-          const isCurrent = t.status === 'IN_PROGRESS';
+        turns.map((turn) => {
+          const period = periods.find((p) => p.periodNumber === turn.turnNumber);
+          const status = turnStatus(turn.status);
+          const isCurrent = turn.status === 'IN_PROGRESS';
           return (
-            <Card key={t.id} style={isCurrent ? styles.currentTurnCard : undefined}>
+            <Card key={turn.id} style={isCurrent ? styles.currentTurnCard : undefined}>
               <View style={styles.rowBetween}>
                 <View style={styles.turnLeft}>
-                  <View style={[styles.turnCircle, t.status === 'PAID' && { backgroundColor: colors.success }]}>
-                    <Text style={styles.turnNumber}>{t.turnNumber}</Text>
+                  <View style={[styles.turnCircle, turn.status === 'PAID' && { backgroundColor: colors.success }]}>
+                    <Text style={styles.turnNumber}>{turn.turnNumber}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.name}>{initiatorName(t.beneficiaryFirstName, t.beneficiaryLastName)}</Text>
-                    <Text style={styles.meta}>Prévu le {formatDate(t.scheduledDate)}</Text>
+                    <Text style={styles.name}>{initiatorName(turn.beneficiaryFirstName, turn.beneficiaryLastName)}</Text>
+                    <Text style={styles.meta}>{t('turnsScheduled', { date: formatDate(turn.scheduledDate) })}</Text>
                   </View>
                 </View>
                 <Badge display={status} small />
@@ -98,20 +103,25 @@ export default function TurnsScreen() {
               {period ? (
                 <View style={styles.periodWrap}>
                   <Text style={styles.periodText}>
-                    Collecté : {formatFcfa(period.confirmedTotal)} / {formatFcfa(period.expectedTotal)} — {period.contributorsPaid}/{period.contributorsTotal} à jour
+                    {t('turnsCollected', {
+                      collected: formatFcfa(period.confirmedTotal),
+                      expected: formatFcfa(period.expectedTotal),
+                      paid: period.contributorsPaid,
+                      total: period.contributorsTotal,
+                    })}
                   </Text>
                 </View>
               ) : null}
-              {t.status === 'CONTRIBUTIONS_COMPLETE' || t.status === 'PAYOUT_PENDING' ? (
+              {turn.status === 'CONTRIBUTIONS_COMPLETE' || turn.status === 'PAYOUT_PENDING' ? (
                 <Text style={styles.payoutHint}>
-                  La cagnotte est disponible pour le bénéficiaire dans son onglet Paiements.
+                  {t('turnsPayoutHint')}
                 </Text>
               ) : null}
             </Card>
           );
         })
       )}
-      <Button title="Retour au groupe" variant="outline" onPress={() => router.back()} style={{ marginTop: spacing.xs }} />
+      <Button title={t('turnsBack')} variant="outline" onPress={() => router.back()} style={{ marginTop: spacing.xs }} />
     </Screen>
   );
 }

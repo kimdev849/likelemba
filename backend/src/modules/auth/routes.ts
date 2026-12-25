@@ -48,12 +48,24 @@ const verifyOtpSchema = phoneSchema.extend({
   password: passwordSchema.optional(),
 });
 
-const loginSchema = phoneSchema.extend({
-  password: z.string().min(1, 'Le mot de passe est requis.').max(200),
-});
+// Login accepts a phone number or an e-mail address, with a password. No SMS code.
+const loginSchema = z
+  .object({
+    identifier: z.string().trim().min(3).max(120).optional(),
+    phone: z.string().min(6).max(25).optional(),
+    countryCode: z.string().length(2).optional(),
+    email: z.string().trim().max(120).optional(),
+    password: z.string().min(1, 'Le mot de passe est requis.').max(200),
+  })
+  .refine((v) => Boolean(v.identifier || v.phone || v.email), {
+    message: 'Numéro de téléphone ou e-mail requis.',
+    path: ['identifier'],
+  });
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const LOGIN_WITH_PASSWORD_MESSAGE =
-  'La connexion se fait avec votre numéro et votre mot de passe, sans code SMS.';
+  'La connexion se fait avec votre numéro (ou votre e-mail) et votre mot de passe, sans code SMS.';
 
 export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, limiters: RateLimiters): Router {
   const { db, env } = deps;
@@ -169,12 +181,25 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
     limiters.login,
     validate({ body: loginSchema }),
     asyncHandler(async (req, res) => {
-      const normalized = normalizePhone(req.body.phone, req.body.countryCode || 'CG');
-      const user = await db
-        .query<UserRow & { password_hash: string | null }>('SELECT * FROM users WHERE phone = $1', [normalized])
-        .then((r) => r.rows[0]);
+      const raw = String(req.body.identifier ?? req.body.email ?? req.body.phone ?? '').trim();
+      const isEmail = raw.includes('@');
+      let user: (UserRow & { password_hash: string | null }) | undefined;
+      if (isEmail) {
+        const email = raw.toLowerCase();
+        if (!EMAIL_PATTERN.test(email)) {
+          throw badRequest('INVALID_EMAIL', 'Adresse e-mail invalide.');
+        }
+        user = await db
+          .query<UserRow & { password_hash: string | null }>('SELECT * FROM users WHERE lower(email) = $1', [email])
+          .then((r) => r.rows[0]);
+      } else {
+        const normalized = normalizePhone(raw, req.body.countryCode || 'CG');
+        user = await db
+          .query<UserRow & { password_hash: string | null }>('SELECT * FROM users WHERE phone = $1', [normalized])
+          .then((r) => r.rows[0]);
+      }
       if (!user) {
-        throw unauthorized('INVALID_CREDENTIALS', 'Numéro de téléphone ou mot de passe incorrect.');
+        throw unauthorized('INVALID_CREDENTIALS', 'Numéro, e-mail ou mot de passe incorrect.');
       }
       if (!user.password_hash) {
         throw unauthorized(
@@ -184,7 +209,7 @@ export function createAuthRouter(deps: AppDeps, requireAuth: RequestHandler, lim
       }
       const valid = await verifyPassword(req.body.password, user.password_hash);
       if (!valid) {
-        throw unauthorized('INVALID_CREDENTIALS', 'Numéro de téléphone ou mot de passe incorrect.');
+        throw unauthorized('INVALID_CREDENTIALS', 'Numéro, e-mail ou mot de passe incorrect.');
       }
       if (user.status === 'SUSPENDED') throw forbidden('ACCOUNT_SUSPENDED', 'Ce compte est suspendu.');
       if (user.status !== 'ACTIVE') throw forbidden('ACCOUNT_INACTIVE', 'Ce compte n’est pas actif.');

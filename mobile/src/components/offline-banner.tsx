@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNetwork } from '@/store/network';
+import { useT } from '@/i18n';
 import { colors, spacing, typography } from '@/theme';
 
 /**
@@ -9,6 +10,7 @@ import { colors, spacing, typography } from '@/theme';
  * or when the API server cannot be reached. Zero animations, instant feedback.
  */
 export function OfflineBanner() {
+  const t = useT();
   const isOffline = useNetwork((s) => s.isOffline);
   const reason = useNetwork((s) => s.reason);
   const checking = useNetwork((s) => s.checking);
@@ -30,11 +32,11 @@ export function OfflineBanner() {
         color={colors.white}
       />
       <Text style={styles.text} numberOfLines={1}>
-        {isInternetLoss ? 'Aucune connexion Internet' : 'Serveur inaccessible'}
+        {isInternetLoss ? t('offlineNoInternet') : t('offlineServer')}
       </Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Réessayer la connexion"
+        accessibilityLabel={t('offlineRetryA11y')}
         disabled={checking}
         onPress={() => void checkConnectivity()}
         hitSlop={8}
@@ -43,7 +45,7 @@ export function OfflineBanner() {
         {checking ? (
           <ActivityIndicator size="small" color={colors.white} />
         ) : (
-          <Text style={styles.actionText}>Réessayer</Text>
+          <Text style={styles.actionText}>{t('offlineRetry')}</Text>
         )}
       </Pressable>
     </View>

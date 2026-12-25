@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '@/components/layout';
@@ -32,7 +32,15 @@ export default function ProfileScreen() {
 
   return (
     <Screen inTab>
-      <Text style={styles.overline}>LIKELEMBA+</Text>
+      <View style={styles.brandRow}>
+        <Image
+          source={require('../../../assets/splash-icon.png')}
+          style={styles.brandLogo}
+          resizeMode="contain"
+          accessibilityLabel="LIKELEMBA+"
+        />
+        <Text style={styles.overline}>LIKELEMBA+</Text>
+      </View>
       <Text style={styles.title}>{t('profileTitle')}</Text>
 
       <Card variant="tinted" style={styles.identityCard}>
@@ -124,6 +132,8 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  brandLogo: { width: 20, height: 20 },
   overline: { ...typography.overline, color: colors.textMuted },
   title: { ...typography.title, color: colors.text, marginTop: 2, marginBottom: spacing.lg },
   identityCard: {

@@ -9,8 +9,10 @@ import { errorMessage } from '@/services/http';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatDateTime, formatFcfa, operatorLabel } from '@/utils/format';
 import { payoutStatus } from '@/utils/status';
+import { useT } from '@/i18n';
 
 export default function PayoutDetailScreen() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const payoutId = String(id ?? '');
   const payoutQuery = usePayout(payoutId);
@@ -22,14 +24,14 @@ export default function PayoutDetailScreen() {
 
   if (payoutQuery.isLoading && !payoutQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Versement" back />}>
+      <Screen scroll={false} header={<Header title={t('payoutTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (payoutQuery.isError && !payoutQuery.data) {
     return (
-      <Screen scroll={false} header={<Header title="Versement" back />}>
+      <Screen scroll={false} header={<Header title={t('payoutTitle')} back />}>
         <ErrorState message={errorMessage(payoutQuery.error)} onRetry={() => payoutQuery.refetch()} />
       </Screen>
     );
@@ -62,7 +64,7 @@ export default function PayoutDetailScreen() {
 
   return (
     <Screen
-      header={<Header title="Ma cagnotte" subtitle={payout.groupName ?? undefined} back />}
+      header={<Header title={t('payoutHeader')} subtitle={payout.groupName ?? undefined} back />}
       refreshControl={
         <RefreshControl
           refreshing={payoutQuery.isRefetching}
@@ -76,13 +78,13 @@ export default function PayoutDetailScreen() {
       footer={
         canRequest && methods.length > 0 ? (
           <Button
-            title={payout.status === 'CREATED' ? 'Demander le versement' : 'Réessayer le versement'}
+            title={payout.status === 'CREATED' ? t('payoutRequest') : t('payoutRetry')}
             icon="arrow-down-circle-outline"
             onPress={onInitiate}
             loading={initiate.isPending}
           />
         ) : isPending ? (
-          <Button title="Vérifier le statut" icon="refresh" onPress={onVerify} loading={verify.isPending} />
+          <Button title={t('payoutVerifyStatus')} icon="refresh" onPress={onVerify} loading={verify.isPending} />
         ) : undefined
       }
     >
@@ -99,27 +101,27 @@ export default function PayoutDetailScreen() {
         <Text style={styles.amount}>{formatFcfa(payout.amount)}</Text>
         <Badge display={display} />
         <Text style={styles.meta}>
-          {payout.groupName ?? 'Groupe'} — Tour {payout.turnNumber ?? '—'}
+          {payout.groupName ?? t('groupFallback')} — {t('payoutTurnLabel')} {payout.turnNumber ?? '—'}
         </Text>
       </Card>
 
-      {payout.status === 'SUCCEEDED' ? <InfoBanner message="Versement confirmé par le prestataire." tone="success" /> : null}
+      {payout.status === 'SUCCEEDED' ? <InfoBanner message={t('payoutConfirmed')} tone="success" /> : null}
       {isPending ? (
         <InfoBanner
-          message="Versement en cours de traitement. Il sera confirmé uniquement après la réponse du prestataire."
+          message={t('payoutPending')}
           tone="warning"
         />
       ) : null}
       {payout.status === 'CREATED' && methods.length === 0 ? (
         <InfoBanner
-          message="Ajoute et vérifie un numéro Mobile Money dans Profil > Moyens de paiement pour recevoir ta cagnotte."
+          message={t('payoutNoMethod')}
           tone="warning"
         />
       ) : null}
 
       {canRequest && methods.length > 0 ? (
         <Card>
-          <Text style={styles.cardTitle}>Recevoir sur</Text>
+          <Text style={styles.cardTitle}>{t('payoutReceiveOn')}</Text>
           {methods.map((m) => {
             const active = chosenMethod === m.id;
             return (
@@ -134,7 +136,7 @@ export default function PayoutDetailScreen() {
                   <Text style={styles.methodPhone}>{m.phone}</Text>
                   <Text style={styles.methodMeta}>
                     {operatorLabel(m.operator)}
-                    {m.isDefault ? ' — par défaut' : ''}
+                    {m.isDefault ? t('payoutDefault') : ''}
                   </Text>
                 </View>
                 <Ionicons name={active ? 'radio-button-on' : 'radio-button-off'} size={20} color={active ? colors.primary : colors.textMuted} />
@@ -142,34 +144,34 @@ export default function PayoutDetailScreen() {
             );
           })}
           <Text style={styles.small}>
-            Le versement est possible uniquement quand toutes les cotisations du tour sont confirmées. Des frais opérateur peuvent s’appliquer.
+            {t('payoutNote')}
           </Text>
         </Card>
       ) : null}
 
       <Card>
-        <Text style={styles.cardTitle}>Détails</Text>
-        <KeyValue label="Statut" value={display.label} strong />
-        <KeyValue label="Montant net à verser" value={formatFcfa(payout.amount)} strong tabular />
-        <KeyValue label="Frais opérateur" value={formatFcfa(payout.providerFee)} tabular />
-        <KeyValue label="Opérateur" value={payout.operator ? operatorLabel(payout.operator) : '—'} />
-        <KeyValue label="Numéro de réception" value={payout.phoneMasked ?? '—'} tabular />
-        <KeyValue label="Référence" value={payout.reference} tabular />
-        <KeyValue label="Créé le" value={formatDateTime(payout.createdAt)} tabular />
-        <KeyValue label="Mis à jour le" value={formatDateTime(payout.updatedAt)} tabular />
-        {payout.failureReason ? <KeyValue label="Motif d’échec" value={payout.failureReason} /> : null}
+        <Text style={styles.cardTitle}>{t('payoutDetails')}</Text>
+        <KeyValue label={t('paymentStatus')} value={display.label} strong />
+        <KeyValue label={t('payoutNetAmount')} value={formatFcfa(payout.amount)} strong tabular />
+        <KeyValue label={t('payoutProviderFee')} value={formatFcfa(payout.providerFee)} tabular />
+        <KeyValue label={t('payoutOperator')} value={payout.operator ? operatorLabel(payout.operator) : '—'} />
+        <KeyValue label={t('payoutReceiveNumber')} value={payout.phoneMasked ?? '—'} tabular />
+        <KeyValue label={t('payoutReference')} value={payout.reference} tabular />
+        <KeyValue label={t('payoutCreatedAt')} value={formatDateTime(payout.createdAt)} tabular />
+        <KeyValue label={t('payoutUpdatedAt')} value={formatDateTime(payout.updatedAt)} tabular />
+        {payout.failureReason ? <KeyValue label={t('payoutFailureReason')} value={payout.failureReason} /> : null}
       </Card>
 
       {payout.status === 'SUCCEEDED' ? (
         <Card variant="tinted">
-          <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>Reçu de versement</Text>
-          <KeyValue label="Application" value={payout.receipt.application} />
-          <KeyValue label="Référence" value={payout.receipt.reference} tabular />
+          <Text style={[styles.cardTitle, { color: colors.primaryDark }]}>{t('payoutReceiptTitle')}</Text>
+          <KeyValue label={t('payoutApp')} value={payout.receipt.application} />
+          <KeyValue label={t('payoutReference')} value={payout.receipt.reference} tabular />
           {payout.receipt.providerReference ? (
-            <KeyValue label="Référence prestataire" value={payout.receipt.providerReference} tabular />
+            <KeyValue label={t('payoutProviderRef')} value={payout.receipt.providerReference} tabular />
           ) : null}
-          <KeyValue label="Tour" value={String(payout.receipt.turnNumber ?? '—')} tabular />
-          <KeyValue label="Montant versé" value={formatFcfa(payout.receipt.amount)} strong tabular />
+          <KeyValue label={t('payoutTurnLabel')} value={String(payout.receipt.turnNumber ?? '—')} tabular />
+          <KeyValue label={t('payoutPaidAmount')} value={formatFcfa(payout.receipt.amount)} strong tabular />
         </Card>
       ) : null}
     </Screen>

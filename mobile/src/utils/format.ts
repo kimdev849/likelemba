@@ -1,4 +1,6 @@
-/** Formatage des montants, dates et libellés (langue française). */
+import { t, useI18n } from '@/i18n';
+
+/** Formatage des montants, dates et libellés selon la langue active. */
 
 export function formatFcfa(amount: number): string {
   const rounded = Math.round(Number.isFinite(amount) ? amount : 0);
@@ -11,30 +13,51 @@ export function formatNumber(amount: number): string {
     .replace(/\u202f|\u00a0/g, ' ');
 }
 
-const MONTHS_FR = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
+const MONTHS: Record<'fr' | 'en', string[]> = {
+  fr: [
+    'janvier',
+    'février',
+    'mars',
+    'avril',
+    'mai',
+    'juin',
+    'juillet',
+    'août',
+    'septembre',
+    'octobre',
+    'novembre',
+    'décembre',
+  ],
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+};
 
-/** Format a date-only string (YYYY-MM-DD) or ISO date as "12 janvier 2026". */
+function currentLanguage() {
+  return useI18n.getState().language;
+}
+
+/** Format a date-only string (YYYY-MM-DD) or ISO date as "12 janvier 2026" / "12 January 2026". */
 export function formatDate(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const date = parseDate(value);
   if (!date) return '—';
-  return `${date.getUTCDate()} ${MONTHS_FR[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+  const months = MONTHS[currentLanguage()];
+  return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-/** Short date: "12 jan. 2026" */
+/** Short date: "12/01/2026" */
 export function formatShortDate(value: string | Date | null | undefined): string {
   if (!value) return '—';
   const date = parseDate(value);
@@ -47,8 +70,9 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   const d = `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
-  const t = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
-  return `${d} à ${t}`;
+  const time = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  const connector = currentLanguage() === 'en' ? 'at' : 'à';
+  return `${d} ${connector} ${time}`;
 }
 
 function parseDate(value: string | Date): Date | null {
@@ -74,19 +98,19 @@ export function addDays(dateString: string, days: number): string {
 
 export function initiatorName(firstName: string | null | undefined, lastName?: string | null): string {
   const full = [firstName, lastName].filter(Boolean).join(' ').trim();
-  return full || 'Membre';
+  return full || t('memberFallback');
 }
 
 export function frequencyLabel(frequency: string | null | undefined): string {
   switch (frequency) {
     case 'DAILY':
-      return 'Chaque jour';
+      return t('freqDAILY');
     case 'WEEKLY':
-      return 'Chaque semaine';
+      return t('freqWEEKLY');
     case 'BIWEEKLY':
-      return 'Toutes les 2 semaines';
+      return t('freqBIWEEKLY');
     case 'MONTHLY':
-      return 'Chaque mois';
+      return t('freqMONTHLY');
     default:
       return '—';
   }

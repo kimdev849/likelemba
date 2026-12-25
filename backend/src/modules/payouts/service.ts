@@ -289,6 +289,8 @@ export async function applyPayoutOutcome(db: Db, env: Env, payoutId: string, out
         type: 'PAYOUT_PENDING',
         title: 'Versement en cours',
         message: `Ton versement pour « ${group?.name ?? 'ton groupe'} » est en cours de traitement.`,
+        titleEn: 'Payout in progress',
+        messageEn: `Your payout for “${group?.name ?? 'your group'}” is being processed.`,
         data: { payoutId, groupId: payout.group_id },
         dedupeKey: `payout:${payoutId}:pending:${outcome.providerStatus ?? 'PENDING'}`,
       });
@@ -310,6 +312,7 @@ export async function applyPayoutOutcome(db: Db, env: Env, payoutId: string, out
         actorId: payout.beneficiary_user_id,
         type: 'PAYOUT_CONFIRMED',
         message: `Cagnotte du tour ${turn.turn_number} versée (${Number(payout.amount).toLocaleString('fr-FR')} ${payout.currency}).`,
+        messageEn: `Round ${turn.turn_number} payout paid out (${Number(payout.amount).toLocaleString('en-US')} ${payout.currency}).`,
         metadata: { payoutId, turnId: payout.turn_id, amount: Number(payout.amount) },
       });
       await notify(tx, env, {
@@ -317,6 +320,8 @@ export async function applyPayoutOutcome(db: Db, env: Env, payoutId: string, out
         type: 'PAYOUT_CONFIRMED',
         title: 'Versement confirmé',
         message: `Ta cagnotte de ${Number(payout.amount).toLocaleString('fr-FR')} ${payout.currency} pour « ${group?.name ?? 'ton groupe'} » a été versée.`,
+        titleEn: 'Payout confirmed',
+        messageEn: `Your payout of ${Number(payout.amount).toLocaleString('en-US')} ${payout.currency} for “${group?.name ?? 'your group'}” has been paid out.`,
         data: { payoutId, groupId: payout.group_id, turnId: payout.turn_id },
         dedupeKey: `payout:${payoutId}:succeeded`,
       });
@@ -345,6 +350,8 @@ export async function applyPayoutOutcome(db: Db, env: Env, payoutId: string, out
       type: 'PAYOUT_FAILED',
       title: 'Versement échoué',
       message: 'Ton versement n’a pas abouti. Vérifie ton numéro de réception puis réessaie.',
+      titleEn: 'Payout failed',
+      messageEn: 'Your payout did not go through. Check your receiving number and try again.',
       data: { payoutId, groupId: payout.group_id },
       dedupeKey: `payout:${payoutId}:failed:${outcome.providerStatus ?? outcome.status}`,
     });

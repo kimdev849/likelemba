@@ -7,8 +7,10 @@ import { useAnnouncements, useCreateAnnouncement, useGroup } from '@/services/qu
 import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { formatDateTime, initiatorName } from '@/utils/format';
+import { useT } from '@/i18n';
 
 export default function AnnouncementsScreen() {
+  const t = useT();
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
   const groupQuery = useGroup(groupId);
@@ -22,7 +24,7 @@ export default function AnnouncementsScreen() {
   const submit = async () => {
     setError(null);
     if (title.trim().length < 2 || content.trim().length < 2) {
-      setError('Le titre et le message doivent contenir au moins 2 caractères.');
+      setError(t('annErr'));
       return;
     }
     try {
@@ -36,14 +38,14 @@ export default function AnnouncementsScreen() {
 
   if (announcements.isLoading && !announcements.data) {
     return (
-      <Screen scroll={false} header={<Header title="Annonces" back />}>
+      <Screen scroll={false} header={<Header title={t('annTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (announcements.isError && !announcements.data) {
     return (
-      <Screen scroll={false} header={<Header title="Annonces" back />}>
+      <Screen scroll={false} header={<Header title={t('annTitle')} back />}>
         <ErrorState message={errorMessage(announcements.error)} onRetry={() => announcements.refetch()} />
       </Screen>
     );
@@ -51,15 +53,15 @@ export default function AnnouncementsScreen() {
   const list = announcements.data?.announcements ?? [];
 
   return (
-    <Screen header={<Header title="Annonces" subtitle={groupQuery.data?.group.name} back />}>
+    <Screen header={<Header title={t('annTitle')} subtitle={groupQuery.data?.group.name} back />}>
       <ErrorBanner message={error} />
       {isOwner ? (
         <Card>
-          <Text style={styles.cardTitle}>Nouvelle annonce</Text>
-          <TextField label="Titre" placeholder="Ex. Réunion du dimanche" value={title} onChangeText={setTitle} maxLength={100} />
-          <TextField label="Message" placeholder="Écris ton message aux membres…" value={content} onChangeText={setContent} multiline maxLength={2000} />
+          <Text style={styles.cardTitle}>{t('annNew')}</Text>
+          <TextField label={t('annTitleLabel')} placeholder={t('annTitlePlaceholder')} value={title} onChangeText={setTitle} maxLength={100} />
+          <TextField label={t('annMsgLabel')} placeholder={t('annMsgPlaceholder')} value={content} onChangeText={setContent} multiline maxLength={2000} />
           <Button
-            title="Publier l’annonce"
+            title={t('annPublish')}
             icon="megaphone-outline"
             onPress={submit}
             loading={create.isPending}
@@ -67,10 +69,10 @@ export default function AnnouncementsScreen() {
           />
         </Card>
       ) : null}
-      <SectionTitle>Messages du groupe</SectionTitle>
+      <SectionTitle>{t('annMessages')}</SectionTitle>
       {list.length === 0 ? (
         <Card variant="flat">
-          <EmptyState icon="megaphone-outline" title="Aucune annonce" message="Les annonces du responsable apparaîtront ici." />
+          <EmptyState icon="megaphone-outline" title={t('annEmptyTitle')} message={t('annEmptyMsg')} />
         </Card>
       ) : (
         list.map((a) => (

@@ -8,8 +8,11 @@ import { useGroup, useGroupHistory } from '@/services/queries';
 import { errorMessage } from '@/services/http';
 import { colors, spacing, typography } from '@/theme';
 import { formatDateTime } from '@/utils/format';
+import { useI18n, useT } from '@/i18n';
 
 export default function HistoryScreen() {
+  const t = useT();
+  const language = useI18n((s) => s.language);
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = String(id ?? '');
   const groupQuery = useGroup(groupId);
@@ -17,14 +20,14 @@ export default function HistoryScreen() {
 
   if (history.isLoading && !history.data) {
     return (
-      <Screen scroll={false} header={<Header title="Historique" back />}>
+      <Screen scroll={false} header={<Header title={t('historyTitle')} back />}>
         <LoadingState />
       </Screen>
     );
   }
   if (history.isError && !history.data) {
     return (
-      <Screen scroll={false} header={<Header title="Historique" back />}>
+      <Screen scroll={false} header={<Header title={t('historyTitle')} back />}>
         <ErrorState message={errorMessage(history.error)} onRetry={() => history.refetch()} />
       </Screen>
     );
@@ -32,10 +35,10 @@ export default function HistoryScreen() {
   const events = history.data?.events ?? [];
 
   return (
-    <Screen header={<Header title="Historique du groupe" subtitle={groupQuery.data?.group.name} back />}>
+    <Screen header={<Header title={t('historyHeader')} subtitle={groupQuery.data?.group.name} back />}>
       {events.length === 0 ? (
         <Card variant="flat">
-          <EmptyState icon="time-outline" title="Aucun événement" message="Les actions importantes du groupe seront tracées ici." />
+          <EmptyState icon="time-outline" title={t('historyEmptyTitle')} message={t('historyEmptyMsg')} />
         </Card>
       ) : (
         <Card>
@@ -46,7 +49,7 @@ export default function HistoryScreen() {
                 {index < events.length - 1 ? <View style={styles.line} /> : null}
               </View>
               <View style={[styles.eventBody, index < events.length - 1 && { paddingBottom: spacing.md }]}>
-                <Text style={styles.message}>{e.message}</Text>
+                <Text style={styles.message}>{language === 'en' ? e.messageEn ?? e.message : e.message}</Text>
                 <Text style={styles.meta}>
                   {formatDateTime(e.createdAt)}
                   {e.actorFirstName ? ` — ${e.actorFirstName}` : ''}
@@ -58,7 +61,7 @@ export default function HistoryScreen() {
       )}
       <View style={styles.footerRow}>
         <Ionicons name="lock-closed-outline" size={13} color={colors.textMuted} />
-        <Text style={styles.footer}>L’historique est conservé après la fin d’un cycle.</Text>
+        <Text style={styles.footer}>{t('historyFooter')}</Text>
       </View>
     </Screen>
   );
